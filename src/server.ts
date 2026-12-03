@@ -82,19 +82,27 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
       }
 
       if (url.pathname === '/api/mobile/connect-info' && req.method === 'GET') {
-        const lanIps = Object.values(os.networkInterfaces())
-          .flat()
-          .filter((iface): iface is os.NetworkInterfaceInfo => Boolean(iface && iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')))
-          .map((iface) => iface.address);
+        const forwardedProto = typeof req.headers['x-forwarded-proto'] === 'string'
+          ? req.headers['x-forwarded-proto'].split(',')[0].trim()
+          : '';
+        const hostHdr = req.headers.host || '';
+        const isPublicDomain = forwardedProto === 'https' || config.nodeEnv === 'production' || Boolean(hostHdr && !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(hostHdr) && !/^\d+\.\d+\.\d+\.\d+(:\d+)?$/.test(hostHdr));
+        const lanIps = isPublicDomain
+          ? []
+          : Object.values(os.networkInterfaces())
+              .flat()
+              .filter((iface): iface is os.NetworkInterfaceInfo => Boolean(iface && iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')))
+              .map((iface) => iface.address);
         const lanOrigins = lanIps.map((ip) => `http://${ip}:${config.port}`);
-        const requestOrigin = req.headers.host ? `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}` : config.appOrigin;
-        const primaryPhoneOrigin = lanOrigins[0] || requestOrigin;
+        const requestOrigin = hostHdr ? `${forwardedProto === 'https' ? 'https' : 'http'}://${hostHdr}` : config.appOrigin;
+        const primaryPhoneOrigin = isPublicDomain ? requestOrigin : (lanOrigins[0] || requestOrigin);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({
           lanOrigins,
           primaryPhoneOrigin,
           listeningHost: config.host,
           port: config.port,
+          publicDomain: isPublicDomain,
           lanAccessible: config.host === '0.0.0.0' || config.host === '::' || config.host === '::0',
         }));
         return;
