@@ -1,5 +1,6 @@
 import { apiFetch, esc, formatDateTime, showToast } from '../api.js';
 import { renderIcon } from '../components/logo.js';
+import { openMobileInstallModal } from '../components/pwaInstall.js';
 
 function humanizeType(s) {
   return String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -49,6 +50,9 @@ export async function renderDashboardPage(container, ctx) {
             </span>
             <button type="button" class="btn btn-ghost btn-sm" style="color:#CFD5E2;padding:2px 8px;border:1px solid var(--cm-black-border);" data-goto="/app/mail">
               Inbox: ${data.unreadMailCount} unread
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" style="color:#93C5FD;padding:2px 8px;border:1px solid var(--cm-black-border);" id="dash-share-btn">
+              Share App &amp; Link
             </button>
           </div>
           ${user.role === 'admin'
@@ -235,6 +239,7 @@ export async function renderDashboardPage(container, ctx) {
   document.getElementById('dash-new-meeting')?.addEventListener('click', () => navigate('/app/meetings?create=1'));
   document.getElementById('dash-exam-btn')?.addEventListener('click', () => navigate('/app/exams'));
   document.getElementById('dash-admin-diag')?.addEventListener('click', () => navigate('/app/admin'));
+  document.getElementById('dash-share-btn')?.addEventListener('click', openMobileInstallModal);
 
   document.getElementById('dash-quick-exam-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
