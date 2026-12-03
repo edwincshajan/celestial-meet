@@ -1,0 +1,7 @@
+{$CELESTIAL_DOMAIN::80} {
+	encode gzip
+	reverse_proxy celestial-meet:3400 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up Host {host}
+	}
+}

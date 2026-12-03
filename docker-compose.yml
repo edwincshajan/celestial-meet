@@ -1,0 +1,45 @@
+services:
+  celestial-meet:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3400
+      APP_ORIGIN: ${APP_ORIGIN:-https://localhost}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET (>= 32 chars) in .env before starting}
+      DATABASE_PATH: /app/data/celestial-meet.sqlite
+      PRIVATE_STORAGE_DIR: /app/data/private
+      STUN_URL: ${STUN_URL:-stun:stun.l.google.com:19302}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      APPLE_CLIENT_ID: ${APPLE_CLIENT_ID:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+    volumes:
+      - celestial_data:/app/data
+    expose:
+      - "3400"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - celestial-meet
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      CELESTIAL_DOMAIN: ${CELESTIAL_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  celestial_data:
+  caddy_data:
+  caddy_config:

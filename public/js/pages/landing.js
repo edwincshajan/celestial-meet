@@ -1,0 +1,495 @@
+import { esc } from '../api.js';
+import { renderIcon, renderLogo } from '../components/logo.js';
+import { openMobileInstallModal } from '../components/pwaInstall.js';
+
+const SUITE_MODULES = [
+  { id: 'meetings', route: '/app/meetings', title: 'Meetings', category: 'Communication', icon: 'meetings', tone: 'blue', desc: 'Host virtual meetings with WebRTC video, screen sharing, waiting rooms, and hashed invite tokens.' },
+  { id: 'chat', route: '/app/chat', title: 'Chat', category: 'Communication', icon: 'chat', tone: 'blue', desc: 'Connect learners and educators across course channels and live sessions with instant messaging.' },
+  { id: 'mail', route: '/app/mail', title: 'Mail & Calendar', category: 'Communication', icon: 'mail', tone: 'blue', desc: 'Coordinate course inbox threads alongside your academic calendar and event reminders.' },
+  { id: 'scheduler', route: '/app/scheduler', title: 'Scheduler', category: 'Communication', icon: 'scheduler', tone: 'blue', desc: 'Share availability windows and let students or external guests book rooms automatically.' },
+  { id: 'whiteboard', route: '/app/meetings', title: 'Live Meeting Whiteboard', category: 'Productivity', icon: 'whiteboard', tone: 'black', desc: 'Collaborate inside live meetings on a synced digital canvas with shapes, arrows, notes, and PNG export.' },
+  { id: 'videos', route: '/app/videos', title: 'Video Management', category: 'Productivity', icon: 'videos', tone: 'black', desc: 'Organize class recordings and seminar replays into curated channels.' },
+  { id: 'visitors', route: '/app/visitors', title: 'Visitor Management', category: 'Spaces', icon: 'visitors', tone: 'black', desc: 'Issue time-bound guest passes and manage check-in/check-out logs for campus visitors.' },
+  { id: 'exams', route: '/app/exams', title: 'Online Exams', category: 'Assessment', icon: 'exams', tone: 'red', desc: 'Distraction-free exam workspace with server-side timers, autosave, grading, and audit logs.' },
+  { id: 'attendance', route: '/app/attendance', title: 'Attendance Tracker', category: 'Assessment', icon: 'attendance', tone: 'blue', desc: 'Real-time meeting check-ins, session durations, instant roll call, and CSV export.' },
+  { id: 'library', route: '/app/library', title: 'Digital Library', category: 'Knowledge', icon: 'library', tone: 'blue', desc: 'Searchable books, guides, and view-only protected digital notes with full-page preview.' },
+  { id: 'admin', route: '/app/admin', title: 'Security & Audit', category: 'Governance', icon: 'admin', tone: 'black', desc: 'Manage roles, review security audit trails, and inspect WebRTC relay & storage diagnostics.' },
+];
+
+const INFO_MODALS = {
+  help: {
+    title: 'Celestial Meet Help & Quick Start',
+    body: `
+      <p><strong>Getting Started:</strong> Sign in with one of the demo accounts (Learner, Instructor, or Administrator) or create a new account.</p>
+      <ul>
+        <li><strong>Live Meetings:</strong> Instructors can create rooms, start meetings, issue revocable invite links, share screens/whiteboards, and record sessions.</li>
+        <li><strong>Guest Join:</strong> Anyone with a valid invite link can join via <code>/join/&lt;token&gt;</code> without an account unless restricted by the host.</li>
+        <li><strong>Online Exams:</strong> Enter an exam code (such as <code>CM-401SEC</code> or <code>CM-102PRAC</code>) to launch the distraction-free workspace.</li>
+      </ul>
+    `,
+  },
+  privacy: {
+    title: 'Privacy & Data Protection',
+    body: `
+      <p>Celestial Meet minimizes data exposure across every layer:</p>
+      <ul>
+        <li><strong>Hashed Invite Tokens:</strong> Only cryptographic SHA-256 hashes of invite tokens are persisted; plaintext links are shown once upon creation.</li>
+        <li><strong>Private Object Storage:</strong> Meeting recordings, clips, and restricted library files live outside the public web root and stream only after server-side authorization checks.</li>
+        <li><strong>Honest Browser Controls:</strong> Browser exam focus/fullscreen checks and view-only note shields act as deterrents and audit signals; they cannot make a client device tamper-proof.</li>
+      </ul>
+    `,
+  },
+  terms: {
+    title: 'Platform Terms of Use',
+    body: `
+      <p>Celestial Meet is designed for academic collaboration, instruction, and supervised online assessments.</p>
+      <ul>
+        <li>Participants must receive clear notice before meeting recording begins.</li>
+        <li>Exam attempts are governed by server-side start and expiration timestamps.</li>
+        <li>Role-based permissions restrict administrative and grading actions to authorized accounts.</li>
+      </ul>
+    `,
+  },
+};
+
+export function renderLandingPage(root, ctx) {
+  const { user, navigate } = ctx;
+  let activeCategory = 'all';
+
+  function openTarget(target) {
+    if (user) navigate(target);
+    else navigate(`/signin?next=${encodeURIComponent(target)}`);
+  }
+
+  function draw() {
+    const filteredModules = SUITE_MODULES.filter((m) => {
+      if (activeCategory === 'all') return true;
+      if (activeCategory === 'Assessment') return m.category === 'Assessment' || m.category === 'Knowledge' || m.category === 'Governance';
+      return m.category === activeCategory;
+    });
+
+    root.innerHTML = `
+      <header class="landing-header">
+        <div class="landing-header-inner">
+          <a href="/" data-nav="/" aria-label="Celestial Meet Home" style="text-decoration:none;">
+            ${renderLogo({ darkBg: true })}
+          </a>
+          <nav class="landing-nav" aria-label="Primary navigation">
+            <a href="#platform">Platform</a>
+            <a href="#preview">Solutions</a>
+            <a href="#security">Security</a>
+            <button type="button" id="nav-join-btn" style="background:none;border:none;padding:0;color:#D2D6E0;font-size:14px;font-weight:500;cursor:pointer;">Join</button>
+          </nav>
+          <div class="landing-actions">
+            ${user
+              ? `<button type="button" class="btn btn-primary btn-sm" id="landing-workspace-btn">Go to Workspace</button>`
+              : `<button type="button" class="btn btn-ghost btn-sm" style="color:#E5E9F0;border:1px solid var(--cm-black-border);" id="landing-signin-btn">Log In</button>
+                 <button type="button" class="btn btn-primary btn-sm" id="landing-signup-btn">Sign Up</button>`}
+            <button type="button" class="mobile-menu-btn" id="landing-mobile-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+          </div>
+        </div>
+        <div class="landing-mobile-menu" id="landing-mobile-menu">
+          <a href="#platform" data-mobile-anchor>Platform</a>
+          <a href="#preview" data-mobile-anchor>Solutions</a>
+          <a href="#security" data-mobile-anchor>Security</a>
+          <a href="#join" id="mobile-join-link">Join a Meeting</a>
+          ${user
+            ? `<a href="/app" data-nav="/app">Go to Workspace</a>`
+            : `<a href="/signin" data-nav="/signin">Log In</a>
+               <a href="/register" data-nav="/register">Sign Up</a>`}
+        </div>
+      </header>
+
+      <main id="main-content">
+        <section class="hero">
+          <div class="hero-inner">
+            <div>
+              <div class="hero-tagline">
+                <span class="pulse-dot" style="background:var(--cm-blue);"></span>
+                Connect. Learn. Achieve.
+              </div>
+              <h1>Meet, learn, and achieve in one secure platform.</h1>
+              <p>Host crystal-clear HD video classrooms, collaborate on shared whiteboards, run server-timed online exams, and study protected course notes in one connected Zoom-style workspace.</p>
+              <div class="hero-cta-row">
+                <button class="btn btn-primary btn-lg" id="hero-create-meeting">Host a Meeting</button>
+                <button class="btn btn-secondary btn-lg" id="hero-join-code">Join a Meeting</button>
+                <button type="button" class="btn btn-ghost" id="hero-install-mobile">Share &amp; Install App</button>
+              </div>
+              <div class="hero-trust-strip" aria-label="Platform capabilities">
+                <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> HD WebRTC + WSS</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-red);">●</span> Server-Timed Exams</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> SHA-256 Invites</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-black);">●</span> Private Storage</span>
+              </div>
+            </div>
+
+            <div class="hero-preview-card" aria-label="Celestial Meet live Zoom-style meeting preview">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--cm-black-border);gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <span class="badge badge-red" style="font-size:10.5px;"><span class="pulse-dot"></span> LIVE</span>
+                  <span style="font-size:13px;font-weight:700;color:#FFFFFF;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">CS 301 · Live Seminar</span>
+                </div>
+                <span style="font-family:var(--cm-mono);font-size:11px;color:#9CA4B5;background:#181B26;padding:2px 8px;border-radius:6px;border:1px solid #262A3A;">CS30-LIVE · 24:18</span>
+              </div>
+
+              <div class="hero-zoom-stage">
+                <div class="hero-zoom-tile speaking">
+                  <span class="hero-zoom-av" style="background:var(--cm-blue);">MC</span>
+                  <span class="hero-zoom-name"><span style="color:#22C55E;">●</span> Dr. Marcus Chen</span>
+                </div>
+                <div class="hero-zoom-tile">
+                  <span class="hero-zoom-av" style="background:var(--cm-red);">MP</span>
+                  <span class="hero-zoom-name">Maya Patel</span>
+                </div>
+                <div class="hero-zoom-tile">
+                  <span class="hero-zoom-av" style="background:#334155;">EV</span>
+                  <span class="hero-zoom-name">Elena Vance</span>
+                </div>
+              </div>
+
+              <div class="hero-zoom-dock" aria-hidden="true">
+                <div class="hero-zoom-dock-items">
+                  <span class="hero-zoom-dock-item">${renderIcon('meetings', 13)} Video</span>
+                  <span class="hero-zoom-dock-item" style="color:#6EE7B7;">Share Screen</span>
+                  <span class="hero-zoom-dock-item">${renderIcon('whiteboard', 13)} Whiteboard</span>
+                  <span class="hero-zoom-dock-item">${renderIcon('chat', 13)} Chat</span>
+                </div>
+                <span style="background:var(--cm-red);color:#fff;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:6px;">Leave</span>
+              </div>
+
+              <div class="hero-preview-grid">
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/meetings">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span class="hero-tile-icon">${renderIcon('meetings', 15)}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:13px;font-weight:700;">Live Meetings</div>
+                      <div style="font-size:11px;color:#9CA4B5;">Rooms &amp; whiteboard</div>
+                    </div>
+                  </div>
+                  <span class="badge badge-red" style="font-size:10px;">LIVE</span>
+                </button>
+
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/exams">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span class="hero-tile-icon red">${renderIcon('exams', 15)}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:13px;font-weight:700;">Online Exams</div>
+                      <div style="font-size:11px;color:#9CA4B5;">Timed &amp; graded</div>
+                    </div>
+                  </div>
+                  <span class="badge badge-blue" style="font-size:10px;">EXAM</span>
+                </button>
+
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/calendar">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span class="hero-tile-icon">${renderIcon('calendar', 15)}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:13px;font-weight:700;">Smart Calendar</div>
+                      <div style="font-size:11px;color:#9CA4B5;">Recurring schedule</div>
+                    </div>
+                  </div>
+                  <span class="badge badge-neutral" style="background:#222532;color:#D2D6E0;font-size:10px;">SYNC</span>
+                </button>
+
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/library?category=protected_notes">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <span class="hero-tile-icon red">${renderIcon('library', 15)}</span>
+                    <div style="min-width:0;">
+                      <div style="font-size:13px;font-weight:700;">Digital Library</div>
+                      <div style="font-size:11px;color:#9CA4B5;">Protected notes</div>
+                    </div>
+                  </div>
+                  <span class="badge badge-red" style="font-size:10px;">VIEW</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="platform" class="section">
+          <div class="section-head">
+            <span class="badge badge-blue" style="align-self:flex-start;">UNIFIED PLATFORM</span>
+            <h2>Four unified pillars for modern education</h2>
+            <p>Designed from the ground up with one cohesive visual system for learners, instructors, and academic administrators.</p>
+          </div>
+          <div class="core-pillars">
+            <article class="pillar-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="badge badge-blue">01 · Meetings</span>
+                <span style="color:var(--cm-blue);">${renderIcon('meetings', 18)}</span>
+              </div>
+              <h3 style="margin:4px 0 0;font-size:17px;">Live Virtual Classrooms</h3>
+              <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Real-time WebRTC rooms built for instruction and collaboration.</p>
+              <ul class="pillar-list">
+                <li>Pre-permission camera/mic checks</li>
+                <li>Live screen share &amp; shared whiteboard</li>
+                <li>Revocable SHA-256 invite links &amp; recording</li>
+              </ul>
+            </article>
+
+            <article class="pillar-card red-top">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="badge badge-red">02 · Secure Exams</span>
+                <span style="color:var(--cm-red);">${renderIcon('exams', 18)}</span>
+              </div>
+              <h3 style="margin:4px 0 0;font-size:17px;">Focused Assessment Workspace</h3>
+              <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Distraction-free exam environment with server-enforced rules.</p>
+              <ul class="pillar-list">
+                <li>Server-side timers &amp; single-attempt locks</li>
+                <li>Autosave, scratchpad &amp; built-in calculator</li>
+                <li>Objective auto-grading + manual review</li>
+              </ul>
+            </article>
+
+            <article class="pillar-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="badge badge-blue">03 · Calendar</span>
+                <span style="color:var(--cm-blue);">${renderIcon('calendar', 18)}</span>
+              </div>
+              <h3 style="margin:4px 0 0;font-size:17px;">Smart Academic Scheduling</h3>
+              <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Coordinate classes, exams, office hours, and study sessions.</p>
+              <ul class="pillar-list">
+                <li>Month, Week, and Agenda views</li>
+                <li>Time zone support &amp; recurring schedules</li>
+                <li>Direct 1-click room &amp; exam launches</li>
+              </ul>
+            </article>
+
+            <article class="pillar-card dark-top">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span class="badge badge-dark">04 · Digital Library</span>
+                <span style="color:var(--cm-black);">${renderIcon('library', 18)}</span>
+              </div>
+              <h3 style="margin:4px 0 0;font-size:17px;">Curated Learning Resources</h3>
+              <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Structured repository with full-page reader and protected notes.</p>
+              <ul class="pillar-list">
+                <li>Books, guides, courses &amp; private uploads</li>
+                <li>Bookmarks &amp; reading progress tracking</li>
+                <li>View-only no-download protected notes</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section id="preview" class="section" style="padding-top:12px;">
+          <div class="section-head" style="margin-bottom:20px;">
+            <span class="badge badge-neutral" style="align-self:flex-start;">PRODUCT PREVIEW</span>
+            <h2>Explore the Celestial Meet Workspace</h2>
+            <p>Every module below is live and backed by relational persistence. Filter by category or click any module to open it.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
+            ${[
+              { id: 'all', label: `All Modules (${SUITE_MODULES.length})` },
+              { id: 'Communication', label: 'Communication' },
+              { id: 'Productivity', label: 'Productivity' },
+              { id: 'Spaces', label: 'Spaces' },
+              { id: 'Assessment', label: 'Assessment & Governance' },
+            ].map((tab) => `
+              <button type="button" class="btn btn-sm ${activeCategory === tab.id ? 'btn-dark' : 'btn-secondary'}" data-land-cat="${tab.id}">
+                ${esc(tab.label)}
+              </button>
+            `).join('')}
+          </div>
+          <div class="suite-grid">
+            ${filteredModules.map((m) => `
+              <button type="button" class="suite-card" data-suite-route="${esc(m.route)}">
+                <div>
+                  <div class="suite-icon ${m.tone === 'red' ? 'red' : m.tone === 'black' ? 'black' : ''}">
+                    ${renderIcon(m.icon, 20)}
+                  </div>
+                  <h3>${esc(m.title)}</h3>
+                  <p>${esc(m.desc)}</p>
+                </div>
+                <div class="suite-card-footer">
+                  <span>${esc(m.category)}</span>
+                  <span aria-hidden="true">↗</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </section>
+
+        <section id="security" class="section" style="padding-top:12px;">
+          <div class="security-dark-box">
+            <div class="grid-2" style="align-items:center;gap:28px;">
+              <div>
+                <span class="badge badge-red">Security &amp; Transparency</span>
+                <h2 style="margin:12px 0 12px;font-size:26px;color:#FFFFFF;">Built with server-enforced controls and honest boundaries</h2>
+                <p style="margin:0;color:#AEB6C4;font-size:14.5px;line-height:1.65;">
+                  Every protected route enforces server-side role authorization, CSRF tokens, rate limiting, and atomic SQL transactions.
+                  Invite tokens are stored strictly as SHA-256 hashes, and private recordings or restricted files never sit in public static directories.
+                </p>
+              </div>
+              <div class="hero-preview-grid" style="margin-top:0;">
+                <div class="security-pillar-tile">
+                  <strong style="font-size:14px;color:#FFFFFF;">Hashed Invite Tokens</strong>
+                  <div style="font-size:12.5px;color:#AEB6C4;margin-top:5px;">
+                    256-bit random tokens are hashed with SHA-256 before storage, with configurable expiry and revocation.
+                  </div>
+                </div>
+                <div class="security-pillar-tile">
+                  <strong style="font-size:14px;color:#FFFFFF;">Private Object Storage</strong>
+                  <div style="font-size:12.5px;color:#AEB6C4;margin-top:5px;">
+                    Recordings, clips, and protected library attachments stream only after session &amp; role verification.
+                  </div>
+                </div>
+                <div class="security-pillar-tile">
+                  <strong style="font-size:14px;color:#FFFFFF;">WebRTC TURN / SFU Clarity</strong>
+                  <div style="font-size:12.5px;color:#AEB6C4;margin-top:5px;">
+                    P2P mesh runs for small rooms while TURN and SFU env status are reported honestly in Admin Diagnostics.
+                  </div>
+                </div>
+                <div class="security-pillar-tile">
+                  <strong style="font-size:14px;color:#FFFFFF;">Honest Exam Deterrents</strong>
+                  <div style="font-size:12.5px;color:#AEB6C4;margin-top:5px;">
+                    Fullscreen and focus logs serve as audit deterrents—never claiming a standard browser makes hardware tamper-proof.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="landing-footer">
+        <div class="landing-footer-inner">
+          <div>${renderLogo({ darkBg: true })}</div>
+          <div class="footer-links">
+            <a href="#platform">Platform</a>
+            <a href="#preview">Modules</a>
+            <a href="#security">Security</a>
+            <button type="button" id="footer-share-btn">Share Site &amp; App</button>
+            <button type="button" data-info-modal="help">Help</button>
+            <button type="button" data-info-modal="privacy">Privacy</button>
+            <button type="button" data-info-modal="terms">Terms</button>
+          </div>
+          <div style="font-size:12.5px;color:#8E96A8;">© ${new Date().getFullYear()} Celestial Meet</div>
+        </div>
+      </footer>
+    `;
+
+    root.querySelectorAll('[data-nav]').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        e.preventDefault();
+        navigate(el.getAttribute('data-nav'));
+      });
+    });
+
+    root.querySelectorAll('[data-land-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCategory = btn.getAttribute('data-land-cat');
+        draw();
+      });
+    });
+
+    const launchHostFlow = () => navigate(user ? '/app/meetings?create=1' : `/signin?next=${encodeURIComponent('/app/meetings?create=1')}`);
+    document.getElementById('landing-signin-btn')?.addEventListener('click', () => navigate('/signin'));
+    document.getElementById('landing-signup-btn')?.addEventListener('click', () => navigate('/register'));
+    document.getElementById('landing-workspace-btn')?.addEventListener('click', () => navigate('/app'));
+    document.getElementById('hero-create-meeting')?.addEventListener('click', launchHostFlow);
+
+    const mobileToggle = document.getElementById('landing-mobile-toggle');
+    const mobileMenu = document.getElementById('landing-mobile-menu');
+    mobileToggle?.addEventListener('click', () => {
+      const open = mobileMenu.classList.toggle('open');
+      mobileToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    root.querySelectorAll('[data-mobile-anchor]').forEach((a) => {
+      a.addEventListener('click', () => {
+        mobileMenu?.classList.remove('open');
+        mobileToggle?.setAttribute('aria-expanded', 'false');
+      });
+    });
+
+    function openJoinModal() {
+      mobileMenu?.classList.remove('open');
+      mobileToggle?.setAttribute('aria-expanded', 'false');
+      const backdrop = document.createElement('div');
+      backdrop.className = 'modal-backdrop';
+      backdrop.innerHTML = `
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="join-modal-title">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h2 id="join-modal-title" style="margin:0;font-size:19px;">Join with Invite Token or Room Code</h2>
+            <button type="button" class="btn btn-ghost btn-sm" id="close-join-modal" aria-label="Close dialog">✕</button>
+          </div>
+          <form id="landing-join-form" class="form-grid">
+            <div class="field">
+              <label for="landing-join-input">Invite Link, Token, or Room Code</label>
+              <input id="landing-join-input" class="input" required placeholder="Paste invite token (e.g. demo-invite-cs301) or room code (CS30-LIVE)" />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">Continue to Room</button>
+              <button type="button" class="btn btn-secondary" id="fill-demo-invite">Try Demo Invite</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(backdrop);
+      const close = () => {
+        document.removeEventListener('keydown', onEsc);
+        backdrop.remove();
+      };
+      const onEsc = (e) => { if (e.key === 'Escape') close(); };
+      document.addEventListener('keydown', onEsc);
+      backdrop.querySelector('#close-join-modal').addEventListener('click', close);
+      backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
+      backdrop.querySelector('#fill-demo-invite').addEventListener('click', () => {
+        backdrop.querySelector('#landing-join-input').value = 'demo-invite-cs301';
+      });
+      backdrop.querySelector('#landing-join-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        let val = backdrop.querySelector('#landing-join-input').value.trim();
+        if (!val) return;
+        val = val.split('#')[0].split('?')[0].replace(/\/+$/, '');
+        if (val.includes('/join/')) val = val.split('/join/').pop();
+        else if (val.includes('/room/')) val = val.split('/room/').pop();
+        close();
+        if (/^[A-Z0-9]{4}-[A-Z0-9]{4}$/i.test(val)) {
+          openTarget(`/app/room/${val.toUpperCase()}`);
+        } else {
+          navigate(`/join/${encodeURIComponent(val)}`);
+        }
+      });
+    }
+
+    document.getElementById('hero-join-code')?.addEventListener('click', openJoinModal);
+    document.getElementById('nav-join-btn')?.addEventListener('click', openJoinModal);
+    document.getElementById('hero-install-mobile')?.addEventListener('click', openMobileInstallModal);
+    document.getElementById('footer-share-btn')?.addEventListener('click', openMobileInstallModal);
+    document.getElementById('mobile-join-link')?.addEventListener('click', (e) => { e.preventDefault(); openJoinModal(); });
+
+    root.querySelectorAll('[data-suite-route]').forEach((btn) => {
+      btn.addEventListener('click', () => openTarget(btn.getAttribute('data-suite-route')));
+    });
+
+    root.querySelectorAll('[data-info-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-info-modal');
+        const info = INFO_MODALS[key];
+        if (!info) return;
+        const backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop';
+        backdrop.innerHTML = `
+          <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+              <h2 id="info-modal-title" style="margin:0;font-size:20px;">${esc(info.title)}</h2>
+              <button type="button" class="btn btn-ghost btn-sm" id="close-info-modal" aria-label="Close dialog">✕</button>
+            </div>
+            <div style="font-size:14px;color:var(--cm-text-muted);">${info.body}</div>
+          </div>
+        `;
+        document.body.appendChild(backdrop);
+        const close = () => {
+          document.removeEventListener('keydown', onEsc);
+          backdrop.remove();
+        };
+        const onEsc = (e) => { if (e.key === 'Escape') close(); };
+        document.addEventListener('keydown', onEsc);
+        backdrop.querySelector('#close-info-modal').addEventListener('click', close);
+        backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
+      });
+    });
+  }
+
+  draw();
+}

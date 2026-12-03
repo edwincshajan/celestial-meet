@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: celestial-meet
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: celestial-data
+      mountPath: /app/data
+      sizeGB: 2
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3400"
+      - key: DATABASE_PATH
+        value: /app/data/celestial-meet.sqlite
+      - key: PRIVATE_STORAGE_DIR
+        value: /app/data/private
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: STUN_URL
+        value: stun:stun.l.google.com:19302

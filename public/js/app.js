@@ -1,0 +1,323 @@
+import { apiFetch, esc, setCsrfToken, showToast } from './api.js';
+import { renderIcon, renderLogo } from './components/logo.js';
+import { getPwaStatus, initPwaRuntime, openMobileInstallModal, renderMobileAppPage } from './components/pwaInstall.js';
+import { renderAdminPage } from './pages/admin.js';
+import { renderAttendancePage } from './pages/attendance.js';
+import { renderAuthPage, renderGuestInvitePage } from './pages/auth.js';
+import { renderCalendarPage } from './pages/calendar.js';
+import { renderDashboardPage } from './pages/dashboard.js';
+import { renderExamsPage } from './pages/exams.js';
+import { renderExamWorkspacePage } from './pages/examWorkspace.js';
+import { renderLandingPage } from './pages/landing.js';
+import { renderLibraryPage } from './pages/library.js';
+import { renderMeetingRoomPage } from './pages/meetingRoom.js';
+import { renderMeetingsPage } from './pages/meetings.js';
+import {
+  renderChatPage,
+  renderMailPage,
+  renderSchedulerPage,
+  renderVideosPage,
+  renderVisitorsPage,
+} from './pages/suitePages.js';
+
+const bootstrapEl = document.getElementById('cm-bootstrap');
+const bootstrap = bootstrapEl ? JSON.parse(bootstrapEl.textContent) : { authenticated: false, user: null, csrfToken: null };
+setCsrfToken(bootstrap.csrfToken);
+
+let currentUser = bootstrap.user || null;
+const root = document.getElementById('app-root');
+
+const NAV_GROUPS = [
+  {
+    label: 'Core Platform',
+    items: [
+      { path: '/app', label: 'Dashboard', icon: 'dashboard' },
+      { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
+      { path: '/app/exams', label: 'Online Exams', icon: 'exams' },
+      { path: '/app/attendance', label: 'Attendance', icon: 'attendance' },
+      { path: '/app/calendar', label: 'Calendar', icon: 'calendar' },
+      { path: '/app/library', label: 'Digital Library', icon: 'library' },
+    ],
+  },
+  {
+    label: 'Communication & Productivity',
+    items: [
+      { path: '/app/chat', label: 'Chat', icon: 'chat' },
+      { path: '/app/mail', label: 'Mail', icon: 'mail' },
+      { path: '/app/scheduler', label: 'Scheduler', icon: 'scheduler' },
+      { path: '/app/videos', label: 'Video Management', icon: 'videos' },
+      { path: '/app/mobile', label: 'Mobile App', icon: 'mobile' },
+    ],
+  },
+  {
+    label: 'Spaces & Operations',
+    items: [
+      { path: '/app/visitors', label: 'Visitor Management', icon: 'visitors', roles: ['instructor', 'admin'] },
+    ],
+  },
+];
+
+function navigate(targetPath) {
+  if (window.location.pathname + window.location.search !== targetPath) {
+    window.history.pushState({}, '', targetPath);
+  }
+  renderRoute();
+}
+
+function setUser(u) {
+  currentUser = u;
+}
+
+function renderAuthenticatedShell(pathname, query) {
+  const groups = [...NAV_GROUPS];
+  if (currentUser.role === 'admin') {
+    groups.push({
+      label: 'Administration',
+      items: [{ path: '/app/admin', label: 'Admin Console', icon: 'admin' }],
+    });
+  }
+
+  root.innerHTML = `
+    <div id="offline-strip" class="offline-banner" style="display:${navigator.onLine ? 'none' : 'block'};">
+      You are offline. Changes will pause until your connection returns.
+    </div>
+    <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+    <div class="app-shell">
+      <aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
+        <div class="sidebar-brand">
+          <a href="/" id="sb-home-link" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
+          <button type="button" class="mobile-menu-btn" id="sb-close-btn" aria-label="Close navigation">✕</button>
+        </div>
+        <nav>
+          ${groups.map((g) => {
+            const visibleItems = g.items.filter((item) => !item.roles || item.roles.includes(currentUser.role));
+            if (visibleItems.length === 0) return '';
+            return `
+            <div class="sidebar-group-label">${esc(g.label)}</div>
+            ${visibleItems.map((item) => {
+              const active = pathname === item.path || (item.path !== '/app' && pathname.startsWith(item.path + '/'));
+              return `
+                <button type="button" class="nav-item ${active ? 'active' : ''}" data-sb-nav="${esc(item.path)}">
+                  ${renderIcon(item.icon, 17)}
+                  <span>${esc(item.label)}</span>
+                </button>
+              `;
+            }).join('')}
+          `;
+          }).join('')}
+        </nav>
+        <div class="sidebar-footer">
+          <div style="padding:6px 10px;">
+            <strong style="display:block;font-size:13px;color:#fff;">${esc(currentUser.name)}</strong>
+            <span style="font-size:11px;color:#9CA4B5;">${esc(currentUser.role.toUpperCase())} · ${esc(currentUser.department)}</span>
+          </div>
+          <button type="button" class="nav-item" id="sb-logout-btn" style="color:#F87171;">Sign Out</button>
+        </div>
+      </aside>
+
+      <div class="app-main-col">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button type="button" class="mobile-menu-btn" id="sb-open-btn" aria-label="Open navigation">☰ Menu</button>
+            <span class="topbar-title">Celestial Meet · <strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
+          </div>
+          <div class="topbar-right">
+            ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-dark btn-sm tb-install-pill" style="border-color:#303445;" id="tb-install-btn">Get App</button>`}
+            <button type="button" class="btn btn-dark btn-sm tb-public-pill" style="border-color:#303445;" id="tb-landing-btn">Public Site</button>
+            <span class="topbar-user-pill" title="${esc(currentUser.email)}">
+              <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};">${esc(currentUser.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())}</span>
+              <span class="topbar-email-badge">${esc(currentUser.email)}</span>
+            </span>
+          </div>
+        </header>
+        <main id="main-content" class="main-content"></main>
+        <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile quick tabs">
+          ${[
+            { path: '/app', label: 'Home', icon: 'dashboard' },
+            { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
+            { path: '/app/chat', label: 'Chat', icon: 'chat' },
+            { path: '/app/calendar', label: 'Calendar', icon: 'calendar' },
+          ].map((tab) => {
+            const active = tab.path === '/app' ? (pathname === '/app' || pathname === '/app/') : pathname.startsWith(tab.path);
+            return `
+              <button type="button" class="mob-tab-btn ${active ? 'active' : ''}" data-mob-nav="${esc(tab.path)}">
+                ${renderIcon(tab.icon, 19)}
+                <span>${esc(tab.label)}</span>
+              </button>
+            `;
+          }).join('')}
+          <button type="button" class="mob-tab-btn" id="mob-tab-more" aria-label="All apps">
+            ${renderIcon('more', 19)}
+            <span>More</span>
+          </button>
+        </nav>
+      </div>
+    </div>
+  `;
+
+  const sidebar = document.getElementById('app-sidebar');
+  const sbBackdrop = document.getElementById('sidebar-backdrop');
+  const closeSidebar = () => { sidebar.classList.remove('open'); sbBackdrop.classList.remove('open'); };
+  document.getElementById('sb-open-btn')?.addEventListener('click', () => { sidebar.classList.add('open'); sbBackdrop.classList.add('open'); });
+  document.getElementById('mob-tab-more')?.addEventListener('click', () => { sidebar.classList.add('open'); sbBackdrop.classList.add('open'); });
+  document.getElementById('sb-close-btn')?.addEventListener('click', closeSidebar);
+  sbBackdrop?.addEventListener('click', closeSidebar);
+  document.getElementById('sb-home-link')?.addEventListener('click', (e) => { e.preventDefault(); navigate('/'); });
+  document.getElementById('tb-landing-btn')?.addEventListener('click', () => navigate('/'));
+  document.getElementById('tb-install-btn')?.addEventListener('click', openMobileInstallModal);
+  root.querySelectorAll('[data-mob-nav]').forEach((b) => {
+    b.addEventListener('click', () => { closeSidebar(); navigate(b.getAttribute('data-mob-nav')); });
+  });
+
+  document.getElementById('sb-logout-btn')?.addEventListener('click', async () => {
+    try {
+      await apiFetch('/api/auth/logout', { method: 'POST', json: {} });
+    } catch { /* session may already be expired */ } finally {
+      setCsrfToken(null);
+      setUser(null);
+      showToast('Signed out.');
+      navigate('/');
+    }
+  });
+
+  root.querySelectorAll('[data-sb-nav]').forEach((b) => {
+    b.addEventListener('click', () => {
+      closeSidebar();
+      navigate(b.getAttribute('data-sb-nav'));
+    });
+  });
+
+  return document.getElementById('main-content');
+}
+
+async function renderRoute() {
+  if (typeof window.__cmRoomCleanup === 'function') {
+    try { window.__cmRoomCleanup(); } catch { /* ignore */ }
+    window.__cmRoomCleanup = null;
+  }
+  if (typeof window.__cmPageUnmount === 'function') {
+    try { window.__cmPageUnmount(); } catch { /* ignore */ }
+    window.__cmPageUnmount = null;
+  }
+  document.getElementById('full-preview-modal')?.remove();
+  document.querySelectorAll('.modal-backdrop').forEach((el) => el.remove());
+  const url = new URL(window.location.href);
+  const pathname = url.pathname;
+  const query = url.searchParams;
+  const ctx = { user: currentUser, navigate, setUser, query };
+
+  try {
+    if (pathname === '/' || pathname === '') {
+      renderLandingPage(root, ctx);
+      return;
+    }
+
+    if (pathname === '/signin') {
+      renderAuthPage(root, ctx, 'signin');
+      return;
+    }
+
+    if (pathname === '/register') {
+      renderAuthPage(root, ctx, 'register');
+      return;
+    }
+
+    const joinMatch = pathname.match(/^\/join\/([^/]+)$/);
+    if (joinMatch) {
+      await renderGuestInvitePage(root, ctx, decodeURIComponent(joinMatch[1]));
+      return;
+    }
+
+    const guestRoomMatch = pathname.match(/^\/room\/([^/]+)$/);
+    if (guestRoomMatch) {
+      root.innerHTML = `<main id="main-content" class="zoom-room-root"></main>`;
+      await renderMeetingRoomPage(document.getElementById('main-content'), ctx, decodeURIComponent(guestRoomMatch[1]));
+      return;
+    }
+
+    if (pathname.startsWith('/app')) {
+      if (!currentUser) {
+        navigate(`/signin?next=${encodeURIComponent(pathname + url.search)}`);
+        return;
+      }
+
+      // Exam workspace runs in clean distraction-free layout without sidebar
+      const examTakeMatch = pathname.match(/^\/app\/exam-take\/([^/]+)$/);
+      if (examTakeMatch) {
+        root.innerHTML = `<main id="main-content"></main>`;
+        await renderExamWorkspacePage(document.getElementById('main-content'), ctx, decodeURIComponent(examTakeMatch[1]));
+        return;
+      }
+
+      // Meeting room runs in full-viewport Zoom-style layout without sidebar
+      const appRoomMatch = pathname.match(/^\/app\/room\/([^/]+)$/);
+      if (appRoomMatch) {
+        root.innerHTML = `<main id="main-content" class="zoom-room-root"></main>`;
+        await renderMeetingRoomPage(document.getElementById('main-content'), ctx, decodeURIComponent(appRoomMatch[1]));
+        return;
+      }
+
+      const main = renderAuthenticatedShell(pathname, query);
+
+      if (pathname === '/app' || pathname === '/app/') { await renderDashboardPage(main, ctx); return; }
+      if (pathname === '/app/meetings') { await renderMeetingsPage(main, ctx); return; }
+      if (pathname === '/app/exams') { await renderExamsPage(main, ctx); return; }
+      if (pathname === '/app/attendance') { await renderAttendancePage(main, ctx); return; }
+      if (pathname === '/app/calendar') { await renderCalendarPage(main, ctx); return; }
+      if (pathname === '/app/library') { await renderLibraryPage(main, ctx); return; }
+      if (pathname === '/app/chat') { await renderChatPage(main, ctx); return; }
+      if (pathname === '/app/mail') { await renderMailPage(main, ctx); return; }
+      if (pathname === '/app/scheduler') { await renderSchedulerPage(main, ctx); return; }
+      if (pathname === '/app/whiteboard') { navigate('/app/meetings'); return; }
+      if (pathname === '/app/videos') { await renderVideosPage(main, ctx); return; }
+      if (pathname === '/app/mobile') { renderMobileAppPage(main, ctx); return; }
+      if (pathname === '/app/visitors') { await renderVisitorsPage(main, ctx); return; }
+      if (pathname === '/app/admin') { await renderAdminPage(main, ctx); return; }
+
+      main.innerHTML = `<div class="card"><h2>Page Not Found</h2><button class="btn btn-primary" id="nf-dash">Go to Dashboard</button></div>`;
+      document.getElementById('nf-dash')?.addEventListener('click', () => navigate('/app'));
+      return;
+    }
+
+    root.innerHTML = `
+      <header class="landing-header">
+        <div class="landing-header-inner">
+          <a href="/" id="nf-pub-logo" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
+        </div>
+      </header>
+      <main id="main-content" style="max-width:560px;margin:64px auto;padding:0 20px;">
+        <section class="card" style="padding:32px;text-align:center;border-top:3px solid var(--cm-red);">
+          <span class="badge badge-red">404 · PAGE NOT FOUND</span>
+          <h1 style="margin:12px 0 8px;font-size:24px;">This page could not be found</h1>
+          <p style="margin:0 0 20px;color:var(--cm-text-muted);font-size:14px;">The link you followed may have moved or is no longer available.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="nf-pub-home">Return to Home</button>
+            <button type="button" class="btn btn-secondary" id="nf-pub-auth">${currentUser ? 'Open Workspace' : 'Sign In'}</button>
+          </div>
+        </section>
+      </main>
+    `;
+    document.getElementById('nf-pub-logo')?.addEventListener('click', (e) => { e.preventDefault(); navigate('/'); });
+    document.getElementById('nf-pub-home')?.addEventListener('click', () => navigate('/'));
+    document.getElementById('nf-pub-auth')?.addEventListener('click', () => navigate(currentUser ? '/app' : '/signin'));
+  } catch (err) {
+    console.error(err);
+    root.innerHTML = `
+      <main id="main-content" style="max-width:540px;margin:60px auto;padding:0 20px;">
+        <div class="card-soft-red">
+          <h1 style="margin:0 0 8px;font-size:20px;">Something went wrong</h1>
+          <p style="margin:0 0 14px;">${esc(err.message)}</p>
+          <button type="button" class="btn btn-primary" id="fatal-home">Reload Home</button>
+        </div>
+      </main>
+    `;
+    document.getElementById('fatal-home')?.addEventListener('click', () => navigate('/'));
+  }
+}
+
+window.addEventListener('popstate', renderRoute);
+window.addEventListener('online', () => { const s = document.getElementById('offline-strip'); if (s) s.style.display = 'none'; });
+window.addEventListener('offline', () => { const s = document.getElementById('offline-strip'); if (s) s.style.display = 'block'; });
+
+initPwaRuntime();
+renderRoute();

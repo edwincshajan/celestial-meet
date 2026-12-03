@@ -1,0 +1,15 @@
+{
+  "name": "celestial-meet",
+  "version": "1.0.0",
+  "description": "Celestial Meet — Connect. Learn. Achieve. Unified virtual meetings, secure online exams, smart scheduling, and digital learning resources.",
+  "type": "module",
+  "scripts": {
+    "migrate": "node src/db/migrate.ts",
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts",
+    "test": "node --test tests/api.test.ts"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}

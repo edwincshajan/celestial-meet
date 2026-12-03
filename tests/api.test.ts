@@ -1,0 +1,602 @@
+import { after, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createCelestialServer } from '../src/server.ts';
+import { closeDb } from '../src/db/client.ts';
+
+let baseUrl = '';
+let serverRef: ReturnType<typeof createCelestialServer>;
+let tmpDir = '';
+
+async function reqJson(
+  urlPath: string,
+  opts: { method?: string; cookie?: string; csrf?: string; json?: unknown; body?: Uint8Array; headers?: Record<string, string> } = {}
+) {
+  const headers: Record<string, string> = { ...(opts.headers || {}) };
+  if (opts.cookie) headers['Cookie'] = opts.cookie;
+  if (opts.csrf) headers['x-csrf-token'] = opts.csrf;
+  if (opts.json !== undefined) headers['Content-Type'] = 'application/json';
+
+  const res = await fetch(`${baseUrl}${urlPath}`, {
+    method: opts.method || 'GET',
+    headers,
+    body: opts.json !== undefined ? JSON.stringify(opts.json) : opts.body,
+  });
+  const setCookie = res.headers.get('set-cookie');
+  const ct = res.headers.get('content-type') || '';
+  const data = ct.includes('application/json') ? await res.json() : await res.text();
+  return { status: res.status, data, setCookie, headers: res.headers };
+}
+
+function extractSessionCookie(setCookieHeader: string | null): string {
+  assert.ok(setCookieHeader, 'Expected Set-Cookie header');
+  return setCookieHeader.split(';')[0];
+}
+
+before(async () => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-test-'));
+  serverRef = createCelestialServer({
+    port: 0,
+    host: '127.0.0.1',
+    databasePath: path.join(tmpDir, 'test.sqlite'),
+    privateStorageDir: path.join(tmpDir, 'private'),
+    nodeEnv: 'test',
+  });
+  await new Promise<void>((resolve) => {
+    serverRef.server.listen(0, '127.0.0.1', () => {
+      const addr = serverRef.server.address();
+      assert.ok(addr && typeof addr === 'object');
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  await new Promise<void>((resolve) => serverRef.server.close(() => resolve()));
+  closeDb();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('Celestial Meet Full-Stack API & Security Flows', () => {
+  it('serves the public landing page and health endpoint without auth', async () => {
+    const landing = await reqJson('/');
+    assert.equal(landing.status, 200);
+    assert.ok(String(landing.data).includes('Celestial Meet'));
+
+    const health = await reqJson('/api/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.data.status, 'ok');
+
+    const providers = await reqJson('/api/auth/providers');
+    assert.equal(providers.status, 200);
+    assert.equal(typeof providers.data.google.configured, 'boolean');
+    assert.equal(typeof providers.data.apple.configured, 'boolean');
+    assert.ok(Array.isArray(providers.data.google.missingEnvVars));
+    assert.ok(Array.isArray(providers.data.apple.missingEnvVars));
+
+    const googleStart = await reqJson('/api/auth/oauth/google/start');
+    assert.equal(googleStart.status, 503);
+    assert.equal(googleStart.data.error.code, 'OAUTH_NOT_CONFIGURED');
+
+    const appleStart = await reqJson('/api/auth/oauth/apple/start');
+    assert.equal(appleStart.status, 503);
+    assert.equal(appleStart.data.error.code, 'OAUTH_NOT_CONFIGURED');
+  });
+
+  it('enforces auth, CSRF protection, and RBAC across roles', async () => {
+    const unauth = await reqJson('/api/meetings');
+    assert.equal(unauth.status, 401);
+
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    assert.equal(loginLearner.status, 200);
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+
+    // Missing CSRF must fail
+    const noCsrf = await reqJson('/api/calendar/events', {
+      method: 'POST',
+      cookie: learnerCookie,
+      json: { title: 'Test', eventType: 'study_session', startTime: new Date().toISOString(), endTime: new Date(Date.now() + 3600_000).toISOString() },
+    });
+    assert.equal(noCsrf.status, 403);
+    assert.equal(noCsrf.data.error.code, 'CSRF_INVALID');
+
+    // Learner cannot create a meeting room or access admin overview
+    const forbiddenMtg = await reqJson('/api/meetings', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { title: 'Unauthorized Room' },
+    });
+    assert.equal(forbiddenMtg.status, 403);
+
+    const forbiddenAdmin = await reqJson('/api/admin/overview', { cookie: learnerCookie });
+    assert.equal(forbiddenAdmin.status, 403);
+  });
+
+  it('creates meetings, hashes invite tokens, allows guest join, revokes invites, and uploads/streams private recordings', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    assert.equal(loginInst.status, 200);
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const createdMtg = await reqJson('/api/meetings', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { title: 'E2E WebRTC Seminar', waitingRoomEnabled: false, allowGuests: true, startImmediately: true },
+    });
+    assert.equal(createdMtg.status, 201);
+    const meetingId = createdMtg.data.meeting.id;
+    const rawToken = createdMtg.data.inviteToken;
+    assert.ok(rawToken && rawToken.length >= 32);
+
+    // Ensure plaintext token is NOT stored in DB
+    const storedRow = serverRef.db.prepare('SELECT token_hash FROM invite_tokens WHERE meeting_id = ?').get(meetingId) as { token_hash: string };
+    assert.notEqual(storedRow.token_hash, rawToken);
+    assert.equal(storedRow.token_hash.length, 64);
+
+    // Guest joins by invite token without login
+    const guestJoin = await reqJson('/api/meetings/join-by-invite', {
+      method: 'POST',
+      json: { token: rawToken, displayName: 'Guest Tester' },
+    });
+    assert.equal(guestJoin.status, 200);
+    assert.equal(guestJoin.data.meetingId, meetingId);
+    assert.ok(guestJoin.data.ticket);
+
+    // Revoke invite token and verify subsequent guest join fails
+    const invRow = serverRef.db.prepare('SELECT id FROM invite_tokens WHERE meeting_id = ?').get(meetingId) as { id: string };
+    const revoked = await reqJson(`/api/invites/${invRow.id}/revoke`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {},
+    });
+    assert.equal(revoked.status, 200);
+
+    const afterRevoke = await reqJson('/api/meetings/join-by-invite', {
+      method: 'POST',
+      json: { token: rawToken, displayName: 'Blocked Guest' },
+    });
+    assert.equal(afterRevoke.status, 410);
+
+    // Meeting whiteboard persistence via participant ticket & reload
+    const saveWb = await reqJson(`/api/meetings/${meetingId}/whiteboard`, {
+      method: 'PUT',
+      headers: { 'x-participant-ticket': guestJoin.data.ticket },
+      json: { elements: [{ id: 'w1', type: 'rect', x: 20, y: 20, w: 100, h: 60, color: '#155EEF' }] },
+    });
+    assert.equal(saveWb.status, 200);
+    const mtgDetailWithWb = await reqJson(`/api/meetings/${meetingId}`, { cookie: instCookie });
+    assert.equal(mtgDetailWithWb.status, 200);
+    assert.ok(String(mtgDetailWithWb.data.whiteboard.elements_json).includes('#155EEF'));
+
+    // Case-insensitive room code lookup resolves cleanly
+    const mtgByCode = await reqJson('/api/meetings/cs30-live', { cookie: instCookie });
+    assert.equal(mtgByCode.status, 200);
+    assert.equal(mtgByCode.data.meeting.room_code, 'CS30-LIVE');
+
+    // Chunked recording upload + authorized stream + unauthorized block
+    const initRec = await reqJson('/api/recordings/init', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { meetingId, title: 'Test Seminar Clip', totalChunks: 2, mimeType: 'video/webm' },
+    });
+    assert.equal(initRec.status, 201);
+    const recId = initRec.data.recordingId;
+
+    await reqJson(`/api/recordings/${recId}/chunk?index=0`, {
+      method: 'PUT',
+      cookie: instCookie,
+      csrf: instCsrf,
+      body: Buffer.from('CHUNK_ZERO_DATA_'),
+    });
+    await reqJson(`/api/recordings/${recId}/chunk?index=1`, {
+      method: 'PUT',
+      cookie: instCookie,
+      csrf: instCsrf,
+      body: Buffer.from('CHUNK_ONE_DATA'),
+    });
+    const compRec = await reqJson(`/api/recordings/${recId}/complete`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { totalChunks: 2, durationSeconds: 12 },
+    });
+    assert.equal(compRec.status, 200);
+    assert.equal(compRec.data.recording.status, 'ready');
+
+    // Unauthenticated stream blocked
+    const unauthStream = await reqJson(`/api/recordings/${recId}/stream`);
+    assert.equal(unauthStream.status, 401);
+
+    // Authorized stream succeeds
+    const authStream = await reqJson(`/api/recordings/${recId}/stream`, { cookie: instCookie });
+    assert.equal(authStream.status, 200);
+    assert.equal(authStream.data, 'CHUNK_ZERO_DATA_CHUNK_ONE_DATA');
+  });
+
+  it('enforces single-attempt exams, server grading, audit events, and manual instructor grading', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const createExam = await reqJson('/api/exams', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        title: 'Unit Test Exam',
+        durationMinutes: 30,
+        maxAttempts: 1,
+        questions: [
+          { type: 'multiple_choice', prompt: '2 + 2 = ?', options: ['3', '4', '5'], correctAnswer: 1, points: 5 },
+          { type: 'short_answer', prompt: 'Define ACID.', points: 5 },
+        ],
+      },
+    });
+    assert.equal(createExam.status, 201);
+    const examId = createExam.data.exam.id;
+
+    // Learner signs in and takes exam
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+
+    // Exam detail for learner must NOT leak correct_answer
+    const examDetailLearner = await reqJson(`/api/exams/${examId}`, { cookie: learnerCookie });
+    assert.equal(examDetailLearner.status, 200);
+    assert.equal(examDetailLearner.data.questions[0].correct_answer, undefined);
+
+    const startAtt = await reqJson(`/api/exams/${examId}/attempts`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {},
+    });
+    assert.equal(startAtt.status, 201);
+    const attemptId = startAtt.data.attempt.id;
+    const qs = startAtt.data.questions;
+
+    // Autosave answers
+    const saveAns = await reqJson(`/api/attempts/${attemptId}/answers`, {
+      method: 'PUT',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {
+        answers: [
+          { questionId: qs[0].id, response: 1 },
+          { questionId: qs[1].id, response: 'Atomicity, Consistency, Isolation, Durability.' },
+        ],
+      },
+    });
+    assert.equal(saveAns.status, 200);
+
+    // Record focus event
+    const focusEv = await reqJson(`/api/attempts/${attemptId}/events`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { eventType: 'focus_lost' },
+    });
+    assert.equal(focusEv.status, 201);
+
+    // Submit attempt
+    const sub = await reqJson(`/api/attempts/${attemptId}/submit`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {},
+    });
+    assert.equal(sub.status, 200);
+    assert.equal(sub.data.attempt.objective_score, 5);
+    assert.equal(sub.data.attempt.status, 'submitted');
+
+    // Second attempt must be rejected because maxAttempts === 1
+    const dupAtt = await reqJson(`/api/exams/${examId}/attempts`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {},
+    });
+    assert.equal(dupAtt.status, 409);
+    assert.equal(dupAtt.data.error.code, 'MAX_ATTEMPTS_REACHED');
+
+    // Instructor grades short answer
+    const graded = await reqJson(`/api/attempts/${attemptId}/grade`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        grades: [{ questionId: qs[1].id, pointsAwarded: 5, feedback: 'Accurate and concise.' }],
+        identityStatus: 'verified',
+      },
+    });
+    assert.equal(graded.status, 200);
+    assert.equal(graded.data.attempt.total_score, 10);
+    assert.equal(graded.data.attempt.status, 'graded');
+  });
+
+  it('supports calendar recurrence, library bookmarks/private files, and transactional scheduler bookings', async () => {
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+
+    const calCreate = await reqJson('/api/calendar/events', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {
+        title: 'Weekly Study Group',
+        eventType: 'study_session',
+        startTime: new Date(Date.now() + 3600_000).toISOString(),
+        endTime: new Date(Date.now() + 7200_000).toISOString(),
+        recurrence: 'weekly',
+        recurrenceCount: 3,
+      },
+    });
+    assert.equal(calCreate.status, 201);
+
+    const calList = await reqJson('/api/calendar/events', { cookie: learnerCookie });
+    assert.ok(calList.data.occurrences.some((o: { title: string; occurrence_index: number }) => o.title === 'Weekly Study Group' && o.occurrence_index === 2));
+
+    // Library bookmark & progress
+    const bmk = await reqJson('/api/library/lib_exam_integrity/bookmark', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {},
+    });
+    assert.equal(bmk.status, 200);
+    assert.equal(bmk.data.bookmarked, true);
+
+    const prog = await reqJson('/api/library/lib_exam_integrity/progress', {
+      method: 'PUT',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { progressPercent: 80, lastNote: 'Finished reading policy' },
+    });
+    assert.equal(prog.status, 200);
+    assert.equal(prog.data.progressPercent, 80);
+
+    // Protected Digital Notes samples & server-side download block
+    const protectedNotes = await reqJson('/api/library?category=protected_notes', { cookie: learnerCookie });
+    assert.equal(protectedNotes.status, 200);
+    assert.ok(protectedNotes.data.resources.length >= 5);
+    assert.ok(protectedNotes.data.resources.every((r: { allow_download: number; prevent_screenshot_deterrent: number }) => r.allow_download === 0 && r.prevent_screenshot_deterrent === 1));
+
+    // Instructor uploads a view-only file and learner download is blocked with 403
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+    const noDlUpload = await reqJson('/api/library', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        title: 'View-Only Note With Attachment',
+        category: 'material',
+        contentMarkdown: '# Secret Note',
+        allowDownload: false,
+        preventScreenshotDeterrent: true,
+        fileBase64: Buffer.from('Protected file bytes').toString('base64'),
+        fileName: 'notes.txt',
+        mimeType: 'text/plain',
+      },
+    });
+    assert.equal(noDlUpload.status, 201);
+    const dlAttempt = await reqJson(`/api/library/${noDlUpload.data.resource.id}/file`, { cookie: learnerCookie });
+    assert.equal(dlAttempt.status, 403);
+    assert.equal(dlAttempt.data.error.code, 'DOWNLOAD_DISABLED');
+
+    const detEvent = await reqJson(`/api/library/${noDlUpload.data.resource.id}/deterrent-event`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { trigger: 'printscreen_key' },
+    });
+    assert.equal(detEvent.status, 201);
+
+    // Transactional Scheduler booking
+    const slotTime = new Date(Date.now() + 48 * 3600_000).toISOString();
+    const booked = await reqJson('/api/scheduler/profiles/sch_dr_chen/book', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { slotStart: slotTime, notes: 'Thesis review' },
+    });
+    assert.equal(booked.status, 201);
+    assert.ok(booked.data.booking.meeting_id);
+    assert.ok(booked.data.booking.calendar_event_id);
+  });
+
+  it('tracks live meeting attendance, supports roster sync, manual roll call, learner self check-in, and CSV export', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+
+    // Learner cannot mark others or export CSV
+    const forbiddenMark = await reqJson('/api/attendance/mark', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { meetingId: 'mtg_cs301_live', attendeeName: 'Other Student', status: 'present' },
+    });
+    assert.equal(forbiddenMark.status, 403);
+
+    const forbiddenExport = await reqJson('/api/attendance/export?meetingId=mtg_cs301_live', { cookie: learnerCookie });
+    assert.equal(forbiddenExport.status, 403);
+
+    // Roster sync marks absent learners, then learner self check-in promotes status to present
+    const syncedOffice = await reqJson('/api/attendance/sync-roster', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { meetingId: 'mtg_office_hours' },
+    });
+    assert.equal(syncedOffice.status, 200);
+    const absentBefore = syncedOffice.data.records.find((r: { attendee_email: string }) => r.attendee_email === 'learner@celestialmeet.edu');
+    assert.equal(absentBefore?.status, 'absent');
+
+    const promotedCheckin = await reqJson('/api/attendance/checkin', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { meetingId: 'mtg_office_hours' },
+    });
+    assert.equal(promotedCheckin.status, 200);
+    assert.equal(promotedCheckin.data.record.status, 'present');
+
+    // Learner self check-in on live meeting succeeds
+    const selfCheckin = await reqJson('/api/attendance/checkin', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { meetingId: 'mtg_cs301_live' },
+    });
+    assert.equal(selfCheckin.status, 200);
+    assert.equal(selfCheckin.data.record.meeting_id, 'mtg_cs301_live');
+
+    const learnerView = await reqJson('/api/attendance', { cookie: learnerCookie });
+    assert.equal(learnerView.status, 200);
+    assert.equal(learnerView.data.mode, 'learner');
+    assert.ok(learnerView.data.records.length >= 1);
+
+    // Instructor syncs roster, marks formula-prefixed entry safely, and exports CSV
+    const synced = await reqJson('/api/attendance/sync-roster', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { meetingId: 'mtg_cs301_live' },
+    });
+    assert.equal(synced.status, 200);
+    assert.ok(Array.isArray(synced.data.records));
+
+    const marked = await reqJson('/api/attendance/mark', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        meetingId: 'mtg_cs301_live',
+        attendeeName: 'Jordan Lee',
+        attendeeEmail: 'jordan.lee@celestialmeet.edu',
+        status: 'excused',
+        notes: '=HYPERLINK("http://evil")',
+      },
+    });
+    assert.equal(marked.status, 200);
+    assert.equal(marked.data.record.status, 'excused');
+
+    const csvRes = await reqJson('/api/attendance/export?meetingId=mtg_cs301_live', { cookie: instCookie });
+    assert.equal(csvRes.status, 200);
+    assert.match(String(csvRes.data), /Jordan Lee/);
+    assert.match(String(csvRes.data), /'=HYPERLINK/);
+  });
+
+  it('supports WhatsApp-style direct chats, replies, reactions, and message deletion RBAC', async () => {
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const listRes = await reqJson('/api/chat/channels', { cookie: learnerCookie });
+    assert.equal(listRes.status, 200);
+    assert.ok(Array.isArray(listRes.data.contacts));
+    assert.ok(listRes.data.contacts.some((c: { id: string }) => c.id === 'usr_instructor_demo'));
+
+    // Learner starts direct chat with instructor
+    const dmRes = await reqJson('/api/chat/direct', {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { targetUserId: 'usr_instructor_demo' },
+    });
+    assert.equal(dmRes.status, 200);
+    const dmChannelId = dmRes.data.channel.id;
+
+    // Instructor sends parent message, learner replies and reacts
+    const msg1 = await reqJson(`/api/chat/channels/${dmChannelId}/messages`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { body: 'Office hours start in 5 mins!' },
+    });
+    assert.equal(msg1.status, 201);
+
+    const msg2 = await reqJson(`/api/chat/channels/${dmChannelId}/messages`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { body: 'Thanks, joining now!', replyToId: msg1.data.message.id },
+    });
+    assert.equal(msg2.status, 201);
+    const preview = JSON.parse(msg2.data.message.reply_preview_json);
+    assert.equal(preview.senderName, 'Dr. Marcus Chen');
+
+    const react = await reqJson(`/api/chat/messages/${msg1.data.message.id}/react`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { emoji: '👍' },
+    });
+    assert.equal(react.status, 200);
+    assert.match(react.data.reactionsJson, /usr_learner_demo/);
+
+    // Learner cannot delete instructor's message, but can delete own reply
+    const forbiddenDel = await reqJson(`/api/chat/messages/${msg1.data.message.id}`, {
+      method: 'DELETE',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+    });
+    assert.equal(forbiddenDel.status, 403);
+
+    const ownDel = await reqJson(`/api/chat/messages/${msg2.data.message.id}`, {
+      method: 'DELETE',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+    });
+    assert.equal(ownDel.status, 200);
+  });
+});
