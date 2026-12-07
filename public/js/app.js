@@ -64,6 +64,14 @@ function renderAuthenticatedShell(pathname, query) {
   const visibleMore = MORE_NAV.filter((item) => !item.roles || item.roles.includes(currentUser.role));
   const onMoreRoute = visibleMore.some((item) => pathname.startsWith(item.path));
   const showMore = moreToolsExpanded || onMoreRoute;
+  const isMobileNativeRoute = (
+    pathname === '/app' ||
+    pathname === '/app/' ||
+    pathname.startsWith('/app/meetings') ||
+    pathname.startsWith('/app/library') ||
+    pathname.startsWith('/app/profile')
+  );
+  const isBookmarkedView = pathname.startsWith('/app/library') && query?.get('bookmarked') === '1';
 
   const renderNavBtn = (item) => {
     const active = item.path === '/app' ? (pathname === '/app' || pathname === '/app/') : (pathname === item.path || pathname.startsWith(item.path + '/'));
@@ -80,7 +88,7 @@ function renderAuthenticatedShell(pathname, query) {
       You are offline. Changes will pause until your connection returns.
     </div>
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
-    <div class="app-shell">
+    <div class="app-shell" data-mobile-native="${isMobileNativeRoute ? '1' : '0'}">
       <aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
         <div class="sidebar-brand">
           <a href="/" id="sb-home-link" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
@@ -130,20 +138,17 @@ function renderAuthenticatedShell(pathname, query) {
         <main id="main-content" class="main-content"></main>
         <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile quick tabs">
           ${[
-            { path: '/app', label: 'Home', icon: 'dashboard' },
-            { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
-            { path: '/app/library', label: 'Library', icon: 'library' },
-            { path: '/app/chat', label: 'Chat', icon: 'chat' },
-            { path: '/app/profile', label: 'Profile', icon: 'user' },
-          ].map((tab) => {
-            const active = tab.path === '/app' ? (pathname === '/app' || pathname === '/app/') : pathname.startsWith(tab.path);
-            return `
-              <button type="button" class="mob-tab-btn ${active ? 'active' : ''}" data-mob-nav="${esc(tab.path)}">
-                ${renderIcon(tab.icon, 20)}
-                <span>${esc(tab.label)}</span>
-              </button>
-            `;
-          }).join('')}
+            { id: 'home', path: '/app', label: 'Home', icon: 'dashboard', active: pathname === '/app' || pathname === '/app/' },
+            { id: 'classes', path: '/app/meetings', label: 'Classes', icon: 'meetings', active: pathname.startsWith('/app/meetings') },
+            { id: 'library', path: '/app/library', label: 'Library', icon: 'library', active: pathname.startsWith('/app/library') && !isBookmarkedView },
+            { id: 'favorites', path: '/app/library?bookmarked=1', label: 'Favorites', icon: 'heart', active: isBookmarkedView },
+            { id: 'profile', path: '/app/profile', label: 'Profile', icon: 'user', active: pathname.startsWith('/app/profile') },
+          ].map((tab) => `
+            <button type="button" class="mob-tab-btn ${tab.active ? 'active' : ''}" data-mob-nav="${esc(tab.path)}">
+              ${renderIcon(tab.icon, 20)}
+              <span>${esc(tab.label)}</span>
+            </button>
+          `).join('')}
         </nav>
       </div>
     </div>
@@ -152,8 +157,10 @@ function renderAuthenticatedShell(pathname, query) {
   const sidebar = document.getElementById('app-sidebar');
   const sbBackdrop = document.getElementById('sidebar-backdrop');
   const closeSidebar = () => { sidebar.classList.remove('open'); sbBackdrop.classList.remove('open'); };
-  document.getElementById('sb-open-btn')?.addEventListener('click', () => { sidebar.classList.add('open'); sbBackdrop.classList.add('open'); });
-  document.getElementById('mob-tab-more')?.addEventListener('click', () => { sidebar.classList.add('open'); sbBackdrop.classList.add('open'); });
+  const openSidebar = () => { sidebar.classList.add('open'); sbBackdrop.classList.add('open'); };
+  document.getElementById('sb-open-btn')?.addEventListener('click', openSidebar);
+  document.getElementById('mob-tab-more')?.addEventListener('click', openSidebar);
+  window.addEventListener('cm-open-drawer', openSidebar);
   document.getElementById('sb-close-btn')?.addEventListener('click', closeSidebar);
   sbBackdrop?.addEventListener('click', closeSidebar);
   document.getElementById('sb-home-link')?.addEventListener('click', (e) => { e.preventDefault(); navigate('/'); });

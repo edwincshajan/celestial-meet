@@ -279,14 +279,22 @@ export async function renderMeetingsPage(container, ctx) {
 
     container.innerHTML = `
       <header class="cm-home-top" style="margin-bottom:14px;">
-        <div>
-          <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">Classes &amp; Meetings</h1>
-          <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);" id="mtg-live-clock">${esc(timeStr)} · ${esc(dateStr)}</p>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="mtg-back-home" aria-label="Back to Home">
+            ${renderIcon('chevronLeft', 18)}
+          </button>
+          <div>
+            <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">Classes &amp; Meetings</h1>
+            <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);" id="mtg-live-clock">${esc(timeStr)} · ${esc(dateStr)}</p>
+          </div>
         </div>
         <div class="cm-home-actions">
           ${isStaff
-            ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-new-meeting">+ New Meeting</button>`
-            : `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-join-tile-primary">Join Room</button>`}
+            ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-new-meeting">+ New</button>`
+            : `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-join-tile-primary">Join</button>`}
+          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="mtg-mob-menu-btn" aria-label="All apps menu">
+            <span style="font-size:16px;line-height:1;">☰</span>
+          </button>
         </div>
       </header>
 
@@ -430,6 +438,8 @@ export async function renderMeetingsPage(container, ctx) {
       el.textContent = `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`;
     }, 15_000);
 
+    document.getElementById('mtg-back-home')?.addEventListener('click', () => { stopClock(); navigate('/app'); });
+    document.getElementById('mtg-mob-menu-btn')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('cm-open-drawer')));
     document.getElementById('mtg-filters-toggle')?.addEventListener('click', () => {
       showQuickTools = !showQuickTools;
       draw();

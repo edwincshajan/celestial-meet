@@ -393,14 +393,22 @@ export async function renderLibraryPage(container, ctx) {
 
     container.innerHTML = `
       <header class="cm-home-top" style="margin-bottom:14px;">
-        <div>
-          <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">${bookmarkedOnly ? 'Favorites &amp; Saved Notes' : 'Digital Library'}</h1>
-          <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);">
-            ${totalCount} resources · ${protectedCount} protected notes · Avg. ${avgProgress}% read
-          </p>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="lib-back-home" aria-label="Back to Home">
+            ${renderIcon('chevronLeft', 18)}
+          </button>
+          <div>
+            <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">${bookmarkedOnly ? 'Favorites &amp; Saved Notes' : 'Digital Library'}</h1>
+            <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);">
+              ${totalCount} resources · ${protectedCount} protected notes · Avg. ${avgProgress}% read
+            </p>
+          </div>
         </div>
         <div class="cm-home-actions">
-          ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="lib-toggle-upload">+ Add Material</button>` : ''}
+          ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="lib-toggle-upload">+ Add</button>` : ''}
+          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="lib-mob-menu-btn" aria-label="All apps menu">
+            <span style="font-size:16px;line-height:1;">☰</span>
+          </button>
         </div>
       </header>
 
@@ -587,6 +595,8 @@ export async function renderLibraryPage(container, ctx) {
       attachProtectionListeners(activeResource);
     }
 
+    document.getElementById('lib-back-home')?.addEventListener('click', () => ctx.navigate('/app'));
+    document.getElementById('lib-mob-menu-btn')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('cm-open-drawer')));
     document.getElementById('lib-toggle-upload')?.addEventListener('click', () => {
       showUploadModal = true;
       openUploadModal();

@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Celestial Meet",
-  "short_name": "Celestial",
+  "short_name": "Celestial Meet",
   "description": "Connect. Learn. Achieve. Unified virtual meetings, secure online exams, live attendance, calendar, Telegram chat & academic mail.",
   "start_url": "/app?source=pwa",
   "scope": "/",

@@ -45,6 +45,7 @@ export function renderAppShell(params: {
   <meta name="twitter:description" content="${escapeHtml(desc)}" />
   <meta name="twitter:image" content="${escapeHtml(shareImage)}" />
   <meta name="theme-color" content="#0B0B0F" />
+  <meta name="application-name" content="Celestial Meet" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -53,7 +54,7 @@ export function renderAppShell(params: {
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/styles.css?v=4" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -65,7 +66,7 @@ export function renderAppShell(params: {
   </div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <script id="cm-bootstrap" type="application/json">${safeJson}</script>
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/app.js?v=4"></script>
 </body>
 </html>`;
 }

@@ -1,6 +1,6 @@
 import { esc } from '../api.js';
 import { renderIcon, renderLogo } from '../components/logo.js';
-import { openMobileInstallModal } from '../components/pwaInstall.js';
+import { getPwaStatus, openMobileInstallModal } from '../components/pwaInstall.js';
 
 const SUITE_MODULES = [
   { id: 'meetings', route: '/app/meetings', title: 'Meetings', category: 'Communication', icon: 'meetings', tone: 'blue', desc: 'Host virtual meetings with WebRTC video, screen sharing, waiting rooms, and hashed invite tokens.' },
@@ -53,8 +53,11 @@ const INFO_MODALS = {
 };
 
 export function renderLandingPage(root, ctx) {
-  const { user, navigate } = ctx;
+  const { user, navigate, query } = ctx;
   let activeCategory = 'all';
+  const pwa = getPwaStatus();
+  const isMobileAppLaunch = pwa.isStandalone || query?.get('source') === 'pwa' || query?.get('source') === 'ios-webclip' || window.innerWidth <= 640;
+  let mobileView = isMobileAppLaunch && !user ? 'splash' : 'full'; // 'splash' | 'welcome' | 'full'
 
   function openTarget(target) {
     if (user) navigate(target);
@@ -62,6 +65,72 @@ export function renderLandingPage(root, ctx) {
   }
 
   function draw() {
+    if (mobileView === 'splash') {
+      root.innerHTML = `
+        <main id="main-content" class="cm-mobile-splash">
+          <div class="cm-splash-dome">
+            <div style="transform:scale(1.15);margin-bottom:8px;">${renderLogo({ darkBg: false })}</div>
+          </div>
+          <div class="cm-splash-body">
+            <div>
+              <h1>Celestial Meet</h1>
+              <p>Live HD video classrooms, team chat, online exams, and digital library notes—all in one mobile workspace.</p>
+            </div>
+            <div style="width:100%;display:flex;flex-direction:column;gap:12px;">
+              <button type="button" class="btn btn-primary cm-pill-btn-lg" id="mob-splash-next" style="width:100%;">Get Started</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="mob-splash-site" style="color:#9CA4B5;">Open Full Website</button>
+            </div>
+          </div>
+        </main>
+      `;
+      document.getElementById('mob-splash-next')?.addEventListener('click', () => {
+        mobileView = 'welcome';
+        draw();
+      });
+      document.getElementById('mob-splash-site')?.addEventListener('click', () => {
+        mobileView = 'full';
+        draw();
+      });
+      return;
+    }
+
+    if (mobileView === 'welcome') {
+      root.innerHTML = `
+        <main id="main-content" class="cm-mobile-welcome">
+          <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+            ${renderLogo({ darkBg: false })}
+            <button type="button" class="btn btn-ghost btn-sm" id="mob-welcome-site" style="font-size:12px;">Website</button>
+          </div>
+          <div class="cm-welcome-center">
+            <svg width="144" height="108" viewBox="0 0 144 108" fill="none" aria-hidden="true">
+              <path d="M22 86H52V62H82V38H118" stroke="#1E2534" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <rect x="26" y="48" width="22" height="38" rx="4" fill="#155EEF"/>
+              <path d="M48 44C48 56 66 56 76 44H48Z" fill="#EAF2FF" stroke="#1E2534" stroke-width="1.5"/>
+              <circle cx="96" cy="24" r="11" fill="#0B0B0F"/>
+              <circle cx="96" cy="24" r="4" fill="#D62828"/>
+            </svg>
+            <h1>Improve Your Skills</h1>
+            <p>Join live classrooms, connect with instructors in real-time chat, take timed exams, and read protected notes from anywhere.</p>
+          </div>
+          <div style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center;">
+            <div class="cm-welcome-actions">
+              <button type="button" class="btn btn-dark cm-pill-btn-lg" id="mob-welcome-register">Register</button>
+              <button type="button" class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #1E2534;" id="mob-welcome-signin">Sign In</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="mob-welcome-join" style="color:var(--cm-blue);">Have a room code or invite link? Join Room</button>
+          </div>
+        </main>
+      `;
+      document.getElementById('mob-welcome-register')?.addEventListener('click', () => navigate('/register'));
+      document.getElementById('mob-welcome-signin')?.addEventListener('click', () => navigate('/signin'));
+      document.getElementById('mob-welcome-join')?.addEventListener('click', () => navigate('/signin'));
+      document.getElementById('mob-welcome-site')?.addEventListener('click', () => {
+        mobileView = 'full';
+        draw();
+      });
+      return;
+    }
+
     const filteredModules = SUITE_MODULES.filter((m) => {
       if (activeCategory === 'all') return true;
       if (activeCategory === 'Assessment') return m.category === 'Assessment' || m.category === 'Knowledge' || m.category === 'Governance';
