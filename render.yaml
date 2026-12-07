@@ -2,12 +2,14 @@ services:
   - type: web
     name: celestial-meet
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
-    disk:
-      name: celestial-data
-      mountPath: /app/data
-      sizeGB: 2
+    # Note: Free plan uses container storage (resets to seeded demo data on sleep/redeploy).
+    # For permanent production storage, upgrade plan to `starter` and uncomment `disk:` below:
+    # disk:
+    #   name: celestial-data
+    #   mountPath: /app/data
+    #   sizeGB: 2
     envVars:
       - key: NODE_ENV
         value: production

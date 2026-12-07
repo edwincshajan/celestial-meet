@@ -6,11 +6,11 @@ All persistent data (SQLite DB + private uploads) stores cleanly under `/app/dat
 
 ---
 
-## Option 1 — Render (1-Click GitHub Blueprint via `render.yaml`)
-1. Push this repository to GitHub (or GitLab).
-2. In Render Dashboard, choose **New → Blueprint** and select this repository.
-3. Render automatically reads `render.yaml`, mounts a persistent disk at `/app/data`, generates `SESSION_SECRET`, and verifies `/api/health`.
-4. After deployment, copy your `https://<app>.onrender.com` URL and optionally add Google/Apple OAuth keys in `/app/admin` or Render Environment Variables.
+## Option 1 — Render (100% Free Blueprint via `render.yaml`, No Card Required)
+1. Push this repository to a free GitHub account.
+2. In Render Dashboard (`https://dashboard.render.com`), choose **New → Blueprint** and connect this GitHub repo.
+3. Render automatically reads `render.yaml` (`plan: free`), builds the Docker container, generates `SESSION_SECRET`, verifies `/api/health`, and gives you a live public `https://<app>.onrender.com` URL for both the website and iOS/Android PWA installation.
+*(Note: Free tier container data resets to the seeded demo accounts/content on sleep or redeploy; upgrade to Render `starter` + uncomment `disk:` in `render.yaml` for permanent SQLite/file persistence.)*
 
 ---
 
