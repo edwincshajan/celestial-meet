@@ -27,35 +27,25 @@ setCsrfToken(bootstrap.csrfToken);
 let currentUser = bootstrap.user || null;
 const root = document.getElementById('app-root');
 
-const NAV_GROUPS = [
-  {
-    label: 'Core Platform',
-    items: [
-      { path: '/app', label: 'Dashboard', icon: 'dashboard' },
-      { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
-      { path: '/app/exams', label: 'Online Exams', icon: 'exams' },
-      { path: '/app/attendance', label: 'Attendance', icon: 'attendance' },
-      { path: '/app/calendar', label: 'Calendar', icon: 'calendar' },
-      { path: '/app/library', label: 'Digital Library', icon: 'library' },
-    ],
-  },
-  {
-    label: 'Communication & Productivity',
-    items: [
-      { path: '/app/chat', label: 'Chat', icon: 'chat' },
-      { path: '/app/mail', label: 'Mail', icon: 'mail' },
-      { path: '/app/scheduler', label: 'Scheduler', icon: 'scheduler' },
-      { path: '/app/videos', label: 'Video Management', icon: 'videos' },
-      { path: '/app/mobile', label: 'Mobile App', icon: 'mobile' },
-    ],
-  },
-  {
-    label: 'Spaces & Operations',
-    items: [
-      { path: '/app/visitors', label: 'Visitor Management', icon: 'visitors', roles: ['instructor', 'admin'] },
-    ],
-  },
+const PRIMARY_NAV = [
+  { path: '/app', label: 'Home', icon: 'dashboard' },
+  { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
+  { path: '/app/chat', label: 'Chat', icon: 'chat' },
+  { path: '/app/calendar', label: 'Calendar', icon: 'calendar' },
+  { path: '/app/exams', label: 'Exams', icon: 'exams' },
+  { path: '/app/attendance', label: 'Attendance', icon: 'attendance' },
+  { path: '/app/library', label: 'Library', icon: 'library' },
+  { path: '/app/mail', label: 'Mail', icon: 'mail' },
 ];
+
+const MORE_NAV = [
+  { path: '/app/scheduler', label: 'Scheduler', icon: 'scheduler' },
+  { path: '/app/videos', label: 'Videos', icon: 'videos' },
+  { path: '/app/visitors', label: 'Visitors', icon: 'visitors', roles: ['instructor', 'admin'] },
+  { path: '/app/mobile', label: 'Phone App', icon: 'mobile' },
+];
+
+let moreToolsExpanded = false;
 
 function navigate(targetPath) {
   if (window.location.pathname + window.location.search !== targetPath) {
@@ -69,13 +59,19 @@ function setUser(u) {
 }
 
 function renderAuthenticatedShell(pathname, query) {
-  const groups = [...NAV_GROUPS];
-  if (currentUser.role === 'admin') {
-    groups.push({
-      label: 'Administration',
-      items: [{ path: '/app/admin', label: 'Admin Console', icon: 'admin' }],
-    });
-  }
+  const visibleMore = MORE_NAV.filter((item) => !item.roles || item.roles.includes(currentUser.role));
+  const onMoreRoute = visibleMore.some((item) => pathname.startsWith(item.path));
+  const showMore = moreToolsExpanded || onMoreRoute;
+
+  const renderNavBtn = (item) => {
+    const active = item.path === '/app' ? (pathname === '/app' || pathname === '/app/') : (pathname === item.path || pathname.startsWith(item.path + '/'));
+    return `
+      <button type="button" class="nav-item ${active ? 'active' : ''}" data-sb-nav="${esc(item.path)}">
+        ${renderIcon(item.icon, 17)}
+        <span>${esc(item.label)}</span>
+      </button>
+    `;
+  };
 
   root.innerHTML = `
     <div id="offline-strip" class="offline-banner" style="display:${navigator.onLine ? 'none' : 'block'};">
@@ -89,27 +85,26 @@ function renderAuthenticatedShell(pathname, query) {
           <button type="button" class="mobile-menu-btn" id="sb-close-btn" aria-label="Close navigation">✕</button>
         </div>
         <nav>
-          ${groups.map((g) => {
-            const visibleItems = g.items.filter((item) => !item.roles || item.roles.includes(currentUser.role));
-            if (visibleItems.length === 0) return '';
-            return `
-            <div class="sidebar-group-label">${esc(g.label)}</div>
-            ${visibleItems.map((item) => {
-              const active = pathname === item.path || (item.path !== '/app' && pathname.startsWith(item.path + '/'));
-              return `
-                <button type="button" class="nav-item ${active ? 'active' : ''}" data-sb-nav="${esc(item.path)}">
-                  ${renderIcon(item.icon, 17)}
-                  <span>${esc(item.label)}</span>
-                </button>
-              `;
-            }).join('')}
-          `;
-          }).join('')}
+          <div class="sidebar-group-label">Workspace</div>
+          ${PRIMARY_NAV.map(renderNavBtn).join('')}
+
+          <button type="button" class="sb-more-toggle" id="sb-more-toggle" aria-expanded="${showMore ? 'true' : 'false'}">
+            <span>More Tools</span>
+            <span>${showMore ? '▴' : '▾'}</span>
+          </button>
+          <div id="sb-more-list" style="display:${showMore ? 'flex' : 'none'};flex-direction:column;gap:4px;">
+            ${visibleMore.map(renderNavBtn).join('')}
+          </div>
+
+          ${currentUser.role === 'admin' ? `
+            <div class="sidebar-group-label" style="margin-top:16px;">Admin</div>
+            ${renderNavBtn({ path: '/app/admin', label: 'Admin Console', icon: 'admin' })}
+          ` : ''}
         </nav>
         <div class="sidebar-footer">
           <div style="padding:6px 10px;">
             <strong style="display:block;font-size:13px;color:#fff;">${esc(currentUser.name)}</strong>
-            <span style="font-size:11px;color:#9CA4B5;">${esc(currentUser.role.toUpperCase())} · ${esc(currentUser.department)}</span>
+            <span style="font-size:11px;color:#9CA4B5;">${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))} · ${esc(currentUser.department)}</span>
           </div>
           <button type="button" class="nav-item" id="sb-logout-btn" style="color:#F87171;">Sign Out</button>
         </div>
@@ -165,6 +160,17 @@ function renderAuthenticatedShell(pathname, query) {
   document.getElementById('sb-home-link')?.addEventListener('click', (e) => { e.preventDefault(); navigate('/'); });
   document.getElementById('tb-landing-btn')?.addEventListener('click', () => navigate('/'));
   document.getElementById('tb-install-btn')?.addEventListener('click', openMobileInstallModal);
+  document.getElementById('sb-more-toggle')?.addEventListener('click', () => {
+    moreToolsExpanded = !moreToolsExpanded;
+    const list = document.getElementById('sb-more-list');
+    const toggle = document.getElementById('sb-more-toggle');
+    if (list) list.style.display = moreToolsExpanded ? 'flex' : 'none';
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', moreToolsExpanded ? 'true' : 'false');
+      const arrow = toggle.querySelector('span:last-child');
+      if (arrow) arrow.textContent = moreToolsExpanded ? '▴' : '▾';
+    }
+  });
   root.querySelectorAll('[data-mob-nav]').forEach((b) => {
     b.addEventListener('click', () => { closeSidebar(); navigate(b.getAttribute('data-mob-nav')); });
   });

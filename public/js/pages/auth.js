@@ -168,10 +168,12 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                   <span>Continue with Apple</span>
                 </button>
               </div>
-              <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:-8px 0 14px;font-size:11.5px;color:var(--cm-text-muted);">
-                <span>Google SSO: ${providers.google.configured ? '<strong style="color:var(--cm-blue);">Ready</strong>' : 'Setup required'}</span>
-                <span>Apple SSO: ${providers.apple.configured ? '<strong style="color:var(--cm-blue);">Ready</strong>' : 'Setup required'}</span>
-              </div>
+              ${(providers.google.configured || providers.apple.configured) ? `
+                <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:-8px 0 14px;font-size:11.5px;color:var(--cm-blue);font-weight:600;">
+                  ${providers.google.configured ? '<span>✓ Google Ready</span>' : ''}
+                  ${providers.apple.configured ? '<span>✓ Apple Ready</span>' : ''}
+                </div>
+              ` : ''}
 
               <div class="auth-divider">or continue with email</div>
 
@@ -227,17 +229,17 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                 <span style="font-size:11.5px;color:#9CA4B5;font-weight:600;">Role-Based Access</span>
               </div>
               <h2 style="margin:14px 0 6px;font-size:21px;color:#FFFFFF;letter-spacing:-0.015em;">
-                One unified hub for live classes, exams &amp; study notes
+                One calm hub for live classes, chat, exams &amp; notes
               </h2>
               <p style="margin:0;color:#AEB6C4;font-size:13.5px;line-height:1.55;">
-                Sign in with an institutional email, Google/Apple SSO, or test role permissions instantly using one of the verified demo accounts below.
+                Sign in with email or jump straight in with one-click demo access below—no extra setup needed.
               </p>
 
               <div class="auth-feature-grid">
-                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> Live WebRTC Rooms</div>
-                <div class="auth-feature-chip"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Server-Timed Exams</div>
-                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Academic Calendar</div>
-                <div class="auth-feature-chip"><span style="color:var(--cm-red);">${renderIcon('library', 15)}</span> Protected Notes</div>
+                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> HD Video Rooms</div>
+                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('chat', 15)}</span> Live Team Chat</div>
+                <div class="auth-feature-chip"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Online Exams</div>
+                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Smart Calendar</div>
               </div>
             </div>
 

@@ -116,10 +116,10 @@ export function renderLandingPage(root, ctx) {
                 <button type="button" class="btn btn-ghost" id="hero-install-mobile">Share &amp; Install App</button>
               </div>
               <div class="hero-trust-strip" aria-label="Platform capabilities">
-                <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> HD WebRTC + WSS</span>
-                <span class="hero-trust-item"><span style="color:var(--cm-red);">●</span> Server-Timed Exams</span>
-                <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> SHA-256 Invites</span>
-                <span class="hero-trust-item"><span style="color:var(--cm-black);">●</span> Private Storage</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> HD Video Classrooms</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> Telegram-Style Chat</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-red);">●</span> Exams &amp; Attendance</span>
+                <span class="hero-trust-item"><span style="color:var(--cm-black);">●</span> iOS &amp; Android Ready</span>
               </div>
             </div>
 

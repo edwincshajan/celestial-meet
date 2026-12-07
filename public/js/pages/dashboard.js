@@ -28,7 +28,7 @@ export async function renderDashboardPage(container, ctx) {
           </div>
           <h1>Welcome back, ${esc(user.name)}</h1>
           <p style="margin:0;color:#AEB6C4;font-size:14px;">
-            Connect. Learn. Achieve. Manage your live classes, secure exams, schedule, and protected digital notes in one workspace.
+            Everything you need for live classes, chat, exams, and notes in one calm workspace.
           </p>
         </div>
 
@@ -36,28 +36,23 @@ export async function renderDashboardPage(container, ctx) {
           ${isStaff
             ? `<button type="button" class="btn btn-primary" id="dash-new-meeting">+ New Meeting</button>`
             : `<button type="button" class="btn btn-primary" data-goto="/app/meetings">Join Meeting</button>`}
-          <button type="button" class="btn btn-danger" id="dash-exam-btn">Enter Exam Code</button>
-          <button type="button" class="btn btn-secondary" data-goto="/app/calendar">Schedule Event</button>
-          <button type="button" class="btn btn-secondary" data-goto="/app/library?category=protected_notes">Protected Notes</button>
+          <button type="button" class="btn btn-secondary" data-goto="/app/chat">Open Chat</button>
+          <button type="button" class="btn btn-secondary" data-goto="/app/calendar">Calendar</button>
+          <button type="button" class="btn btn-danger" id="dash-exam-btn">Take Exam</button>
         </div>
 
         <div class="dash-status-strip">
-          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
-            <span>
-              <strong style="color:#fff;">Media:</strong>
-              ${esc(data.iceStatus.sfuConfigured ? `SFU (${data.iceStatus.sfuProvider})` : 'WebRTC P2P Mesh')}
-              · TURN ${data.iceStatus.turnConfigured ? 'On' : 'Off'}
-            </span>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:#CFD5E2;padding:2px 8px;border:1px solid var(--cm-black-border);" data-goto="/app/mail">
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" style="color:#CFD5E2;padding:3px 10px;border:1px solid var(--cm-black-border);" data-goto="/app/mail">
               Inbox: ${data.unreadMailCount} unread
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" style="color:#93C5FD;padding:2px 8px;border:1px solid var(--cm-black-border);" id="dash-share-btn">
+            <button type="button" class="btn btn-ghost btn-sm" style="color:#93C5FD;padding:3px 10px;border:1px solid var(--cm-black-border);" id="dash-share-btn">
               Share App &amp; Link
             </button>
           </div>
           ${user.role === 'admin'
-            ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#93C5FD;padding:2px 6px;" id="dash-admin-diag">Infrastructure Diagnostics →</button>`
-            : `<span>Session secured</span>`}
+            ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#93C5FD;padding:2px 6px;" id="dash-admin-diag">Admin Diagnostics →</button>`
+            : `<span>All systems ready</span>`}
         </div>
       </div>
 
@@ -118,7 +113,7 @@ export async function renderDashboardPage(container, ctx) {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <div>
               <h2 style="margin:0;font-size:17px;">Live &amp; Scheduled Meetings</h2>
-              <span style="font-size:12.5px;color:var(--cm-text-muted);">One-click entry to active WebRTC classrooms</span>
+              <span style="font-size:12.5px;color:var(--cm-text-muted);">One-click entry to active classrooms</span>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" data-goto="/app/meetings">All Meetings →</button>
           </div>
