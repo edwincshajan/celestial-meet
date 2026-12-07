@@ -86,6 +86,7 @@ function getPhoneTargets() {
     shareUrl,
     phoneAppUrl,
     iosClipUrl,
+    isPublicHost: !isLocalHost,
     lanAccessible: Boolean(connectInfo?.lanAccessible),
   };
 }
@@ -343,7 +344,7 @@ export function renderMobileAppPage(container, ctx) {
         </article>
         <article class="card">
           <div class="kpi-label">Share Reachability</div>
-          <div class="kpi-value" style="font-size:20px;">${targets.customOrigin ? 'Public URL Set' : targets.lanAccessible ? 'Wi-Fi Enabled' : 'Local Only'}</div>
+          <div class="kpi-value" style="font-size:20px;color:${(targets.customOrigin || targets.isPublicHost) ? 'var(--cm-blue)' : 'var(--cm-text)'};">${targets.customOrigin ? 'Public URL Set' : targets.isPublicHost ? 'Live Online' : targets.lanAccessible ? 'Wi-Fi Enabled' : 'Local Only'}</div>
           <div style="font-size:12.5px;color:var(--cm-text-muted);margin-top:4px;">${esc(targets.phoneOrigin)}</div>
         </article>
       </div>
