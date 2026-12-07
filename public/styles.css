@@ -5070,7 +5070,11 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   padding: 16px;
   box-shadow: var(--cm-shadow-sm);
 }
-@media (max-width: 960px) {
+.cm-chip-wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+@media (max-width: 1020px) {
   .cm-home-hero { grid-template-columns: 1fr; padding: 18px; }
 }
 @media (max-width: 560px) {

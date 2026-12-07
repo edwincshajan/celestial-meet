@@ -13,13 +13,21 @@ function getGreeting() {
   return 'Good evening';
 }
 
+function getGreetingName(fullName) {
+  const parts = String(fullName || 'User').trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 1 && /\.$/.test(parts[0])) {
+    return `${parts[0]} ${parts[1]}`;
+  }
+  return parts[0] || 'User';
+}
+
 export async function renderDashboardPage(container, ctx) {
   const { user, navigate } = ctx;
   container.innerHTML = `<div class="card"><div class="boot-spinner"></div><p>Loading workspace…</p></div>`;
 
   const data = await apiFetch('/api/dashboard');
   const isStaff = user.role === 'instructor' || user.role === 'admin';
-  const firstName = (user.name || 'User').split(/\s+/)[0];
+  const greetingName = getGreetingName(user.name);
   const initials = (user.name || 'U').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const liveCount = data.liveMeetings.filter((m) => m.status === 'live').length;
   const spotlight = data.liveMeetings[0] || null;
@@ -97,7 +105,7 @@ export async function renderDashboardPage(container, ctx) {
             ${esc(initials)}
           </button>
           <div class="cm-home-greet">
-            <h1>${esc(getGreeting())}, ${esc(firstName)}</h1>
+            <h1>${esc(getGreeting())}, ${esc(greetingName)}</h1>
             <p>${esc(roleLabel)}${user.department ? ` · ${esc(user.department)}` : ''} · ${esc(todayLabel)}</p>
           </div>
         </div>
@@ -205,10 +213,10 @@ export async function renderDashboardPage(container, ctx) {
         </div>
       </div>
 
-      <div class="cm-chip-rail" role="tablist" aria-label="Workspace filter">
+      <div class="cm-chip-rail cm-chip-wrap" role="tablist" aria-label="Workspace filter">
         ${[
           { id: 'all', label: 'All' },
-          { id: 'meetings', label: `Classes & Meetings (${data.liveMeetings.length})` },
+          { id: 'meetings', label: `Meetings (${data.liveMeetings.length})` },
           { id: 'exams', label: `Exams (${data.publishedExams.length})` },
           { id: 'calendar', label: `Schedule (${data.upcomingEvents.length})` },
           { id: 'library', label: `Library (${data.bookmarks.length})` },
