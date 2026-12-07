@@ -123,7 +123,7 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
             .find((iface) => Boolean(iface && iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')));
           targetOrigin = lanIp ? `http://${lanIp.address}:${config.port}` : (req.headers.host ? `http://${req.headers.host}` : config.appOrigin);
         }
-        const safeLaunchUrl = `${targetOrigin}/app?source=ios-webclip`
+        const safeLaunchUrl = `${targetOrigin}/?source=ios-webclip`
           .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         const iconPath = path.join(publicDir, 'icons', 'apple-touch-icon.png');
         const iconB64 = fs.existsSync(iconPath) ? fs.readFileSync(iconPath).toString('base64') : '';

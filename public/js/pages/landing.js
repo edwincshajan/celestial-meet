@@ -56,8 +56,12 @@ export function renderLandingPage(root, ctx) {
   const { user, navigate, query } = ctx;
   let activeCategory = 'all';
   const pwa = getPwaStatus();
-  const isMobileAppLaunch = pwa.isStandalone || query?.get('source') === 'pwa' || query?.get('source') === 'ios-webclip' || window.innerWidth <= 640;
-  let mobileView = isMobileAppLaunch && !user ? 'splash' : 'full'; // 'splash' | 'welcome' | 'full'
+  const isInstalledApp = pwa.isStandalone || query?.get('source') === 'pwa' || query?.get('source') === 'ios-webclip';
+  if (isInstalledApp && user) {
+    navigate('/app');
+    return;
+  }
+  let mobileView = isInstalledApp && !user ? 'splash' : 'full'; // 'splash' | 'welcome' | 'full'
 
   function openTarget(target) {
     if (user) navigate(target);
