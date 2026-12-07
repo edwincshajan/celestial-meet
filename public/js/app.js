@@ -12,6 +12,7 @@ import { renderLandingPage } from './pages/landing.js';
 import { renderLibraryPage } from './pages/library.js';
 import { renderMeetingRoomPage } from './pages/meetingRoom.js';
 import { renderMeetingsPage } from './pages/meetings.js';
+import { renderProfilePage } from './pages/profile.js';
 import {
   renderChatPage,
   renderMailPage,
@@ -42,6 +43,7 @@ const MORE_NAV = [
   { path: '/app/scheduler', label: 'Scheduler', icon: 'scheduler' },
   { path: '/app/videos', label: 'Videos', icon: 'videos' },
   { path: '/app/visitors', label: 'Visitors', icon: 'visitors', roles: ['instructor', 'admin'] },
+  { path: '/app/profile', label: 'My Profile', icon: 'user' },
   { path: '/app/mobile', label: 'Phone App', icon: 'mobile' },
 ];
 
@@ -119,10 +121,10 @@ function renderAuthenticatedShell(pathname, query) {
           <div class="topbar-right">
             ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-dark btn-sm tb-install-pill" style="border-color:#303445;" id="tb-install-btn">Get App</button>`}
             <button type="button" class="btn btn-dark btn-sm tb-public-pill" style="border-color:#303445;" id="tb-landing-btn">Public Site</button>
-            <span class="topbar-user-pill" title="${esc(currentUser.email)}">
+            <button type="button" class="topbar-user-pill" id="tb-profile-btn" style="cursor:pointer;" title="Open My Profile">
               <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};">${esc(currentUser.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())}</span>
               <span class="topbar-email-badge">${esc(currentUser.email)}</span>
-            </span>
+            </button>
           </div>
         </header>
         <main id="main-content" class="main-content"></main>
@@ -130,21 +132,18 @@ function renderAuthenticatedShell(pathname, query) {
           ${[
             { path: '/app', label: 'Home', icon: 'dashboard' },
             { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
+            { path: '/app/library', label: 'Library', icon: 'library' },
             { path: '/app/chat', label: 'Chat', icon: 'chat' },
-            { path: '/app/calendar', label: 'Calendar', icon: 'calendar' },
+            { path: '/app/profile', label: 'Profile', icon: 'user' },
           ].map((tab) => {
             const active = tab.path === '/app' ? (pathname === '/app' || pathname === '/app/') : pathname.startsWith(tab.path);
             return `
               <button type="button" class="mob-tab-btn ${active ? 'active' : ''}" data-mob-nav="${esc(tab.path)}">
-                ${renderIcon(tab.icon, 19)}
+                ${renderIcon(tab.icon, 20)}
                 <span>${esc(tab.label)}</span>
               </button>
             `;
           }).join('')}
-          <button type="button" class="mob-tab-btn" id="mob-tab-more" aria-label="All apps">
-            ${renderIcon('more', 19)}
-            <span>More</span>
-          </button>
         </nav>
       </div>
     </div>
@@ -160,6 +159,7 @@ function renderAuthenticatedShell(pathname, query) {
   document.getElementById('sb-home-link')?.addEventListener('click', (e) => { e.preventDefault(); navigate('/'); });
   document.getElementById('tb-landing-btn')?.addEventListener('click', () => navigate('/'));
   document.getElementById('tb-install-btn')?.addEventListener('click', openMobileInstallModal);
+  document.getElementById('tb-profile-btn')?.addEventListener('click', () => navigate('/app/profile'));
   document.getElementById('sb-more-toggle')?.addEventListener('click', () => {
     moreToolsExpanded = !moreToolsExpanded;
     const list = document.getElementById('sb-more-list');
@@ -277,6 +277,7 @@ async function renderRoute() {
       if (pathname === '/app/whiteboard') { navigate('/app/meetings'); return; }
       if (pathname === '/app/videos') { await renderVideosPage(main, ctx); return; }
       if (pathname === '/app/mobile') { renderMobileAppPage(main, ctx); return; }
+      if (pathname === '/app/profile') { renderProfilePage(main, ctx); return; }
       if (pathname === '/app/visitors') { await renderVisitorsPage(main, ctx); return; }
       if (pathname === '/app/admin') { await renderAdminPage(main, ctx); return; }
 

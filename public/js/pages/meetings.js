@@ -14,6 +14,8 @@ export async function renderMeetingsPage(container, ctx) {
 
   let activeTab = 'upcoming'; // 'upcoming' | 'previous' | 'recordings'
   let modalMode = query.get('create') === '1' && isStaff ? 'create' : null; // null | 'create' | 'schedule' | 'join'
+  let searchQuery = '';
+  let showQuickTools = false;
   let clockInterval = null;
 
   function stopClock() {
@@ -265,211 +267,156 @@ export async function renderMeetingsPage(container, ctx) {
 
   function draw() {
     stopClock();
-    const activeMeetings = mtgData.meetings.filter((m) => m.status !== 'ended');
-    const endedMeetings = mtgData.meetings.filter((m) => m.status === 'ended');
+    const matchMtg = (text) => !searchQuery.trim() || String(text || '').toLowerCase().includes(searchQuery.trim().toLowerCase());
+    const activeMeetings = mtgData.meetings.filter((m) => m.status !== 'ended' && matchMtg(`${m.title} ${m.room_code} ${m.host_name}`));
+    const endedMeetings = mtgData.meetings.filter((m) => m.status === 'ended' && matchMtg(`${m.title} ${m.room_code} ${m.host_name}`));
+    const filteredRecordings = recData.recordings.filter((r) => matchMtg(`${r.title} ${r.meeting_title}`));
     const spotlight = activeMeetings[0] || null;
 
     const now = new Date();
     const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const dateStr = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 
     container.innerHTML = `
-      <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-blue);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-          <div>
-            <span class="badge badge-blue">LIVE VIRTUAL CLASSROOMS</span>
-            <h1 style="margin:8px 0 4px;">Meetings &amp; Live Classrooms</h1>
-            <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Launch instant WebRTC rooms, schedule sessions, join by code, or manage private recordings.</p>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <span class="badge ${iceData.mediaStatus.turnConfigured ? 'badge-blue' : 'badge-neutral'}" style="${iceData.mediaStatus.turnConfigured ? '' : 'background:#1B1E2B;color:#CFD5E2;border:1px solid #303445;'}">TURN: ${iceData.mediaStatus.turnConfigured ? 'Configured' : 'Off'}</span>
-            <span class="badge ${iceData.mediaStatus.sfuConfigured ? 'badge-blue' : 'badge-neutral'}" style="${iceData.mediaStatus.sfuConfigured ? '' : 'background:#1B1E2B;color:#CFD5E2;border:1px solid #303445;'}">SFU: ${iceData.mediaStatus.sfuConfigured ? esc(iceData.mediaStatus.sfuProvider) : 'P2P Mesh (≤6)'}</span>
-          </div>
+      <header class="cm-home-top" style="margin-bottom:14px;">
+        <div>
+          <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">Classes &amp; Meetings</h1>
+          <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);" id="mtg-live-clock">${esc(timeStr)} · ${esc(dateStr)}</p>
+        </div>
+        <div class="cm-home-actions">
+          ${isStaff
+            ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-new-meeting">+ New Meeting</button>`
+            : `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-join-tile-primary">Join Room</button>`}
+        </div>
+      </header>
+
+      <div class="cm-search-row">
+        <button type="button" class="cm-filter-pill-btn ${showQuickTools ? 'active' : ''}" id="mtg-filters-toggle">
+          ${renderIcon('sliders', 16)}
+          <span>Filters</span>
+        </button>
+        <div class="cm-search-pill">
+          <span class="cm-search-pill-icon">${renderIcon('search', 18)}</span>
+          <input id="mtg-search-input" class="cm-pill-input" placeholder="Search classes, room codes, or hosts…" value="${esc(searchQuery)}" aria-label="Search meetings" />
+          ${searchQuery ? `<button type="button" class="cm-search-clear-btn" id="mtg-search-clear" aria-label="Clear search">✕</button>` : ''}
         </div>
       </div>
 
-      <section class="mtg-hub-grid" aria-label="Meeting Launchpad">
-        <div class="mtg-action-grid">
-          ${isStaff ? `
-            <button type="button" class="mtg-tile-btn primary-tile" id="hub-new-meeting">
-              <span class="mtg-tile-icon">${renderIcon('meetings', 22)}</span>
-              <div>
-                <span class="mtg-tile-title">New Meeting</span>
-                <span class="mtg-tile-sub">Start an instant live room with video &amp; invite link</span>
-              </div>
-            </button>
-          ` : `
-            <button type="button" class="mtg-tile-btn primary-tile" id="hub-join-tile-primary">
-              <span class="mtg-tile-icon">${renderIcon('meetings', 22)}</span>
-              <div>
-                <span class="mtg-tile-title">Join Meeting</span>
-                <span class="mtg-tile-sub">Enter a room code (e.g. CS30-LIVE) or invite link</span>
-              </div>
-            </button>
-          `}
+      <div class="cm-chip-rail" role="tablist" aria-label="Meeting sections">
+        <button type="button" role="tab" aria-selected="${activeTab === 'upcoming'}" class="cm-chip ${activeTab === 'upcoming' ? 'active' : ''}" data-mtg-tab="upcoming">
+          Live &amp; Upcoming (${activeMeetings.length})
+        </button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'previous'}" class="cm-chip ${activeTab === 'previous' ? 'active' : ''}" data-mtg-tab="previous">
+          Previous (${endedMeetings.length})
+        </button>
+        <button type="button" role="tab" aria-selected="${activeTab === 'recordings'}" class="cm-chip ${activeTab === 'recordings' ? 'active' : ''}" data-mtg-tab="recordings">
+          Recordings (${filteredRecordings.length})
+        </button>
+        ${isStaff ? `
+          <button type="button" class="cm-chip" id="hub-schedule-meeting">Schedule Session</button>
+          <button type="button" class="cm-chip" id="hub-join-meeting">Join by Code</button>
+          <button type="button" class="cm-chip" id="hub-share-room">Share Screen</button>
+        ` : `
+          <button type="button" class="cm-chip" id="hub-open-videos">Video Channels</button>
+          <button type="button" class="cm-chip" id="hub-open-calendar">My Schedule</button>
+        `}
+      </div>
 
-          ${isStaff ? `
-            <button type="button" class="mtg-tile-btn dark-accent" id="hub-join-meeting">
-              <span class="mtg-tile-icon">${renderIcon('rooms', 22)}</span>
-              <div>
-                <span class="mtg-tile-title">Join</span>
-                <span class="mtg-tile-sub">Enter room code or invite link from another host</span>
-              </div>
-            </button>
-          ` : `
-            <button type="button" class="mtg-tile-btn dark-accent" id="hub-open-videos">
-              <span class="mtg-tile-icon">${renderIcon('videos', 22)}</span>
-              <div>
-                <span class="mtg-tile-title">Video Channels</span>
-                <span class="mtg-tile-sub">Browse curated lecture recordings &amp; replays</span>
-              </div>
-            </button>
-          `}
-
-          ${isStaff ? `
-            <button type="button" class="mtg-tile-btn" id="hub-schedule-meeting">
-              <span class="mtg-tile-icon">${renderIcon('calendar', 22)}</span>
-              <div>
-                <span class="mtg-tile-title">Schedule</span>
-                <span class="mtg-tile-sub">Plan a future class &amp; sync automatically to Calendar</span>
-              </div>
-            </button>
-          ` : `
-            <button type="button" class="mtg-tile-btn" id="hub-open-calendar">
-              <span class="mtg-tile-icon">${renderIcon('calendar', 22)}</span>
-              <div>
-                <span class="mtg-tile-title">My Schedule</span>
-                <span class="mtg-tile-sub">View upcoming live classes and exam windows</span>
-              </div>
-            </button>
-          `}
-
-          <button type="button" class="mtg-tile-btn red-accent" id="${isStaff ? 'hub-share-room' : 'hub-open-recordings'}">
-            <span class="mtg-tile-icon">${renderIcon(isStaff ? 'whiteboard' : 'videos', 22)}</span>
-            <div>
-              <span class="mtg-tile-title">${isStaff ? 'Share Screen' : 'Recordings'}</span>
-              <span class="mtg-tile-sub">${isStaff ? 'Start live collaboration with screen share &amp; board' : 'Watch and review private session recordings'}</span>
-            </div>
-          </button>
-        </div>
-
-        <aside class="mtg-spotlight-card" aria-label="Next meeting spotlight">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
-            <div>
-              <div class="mtg-clock-time" id="mtg-live-clock">${esc(timeStr)}</div>
-              <div class="mtg-clock-date">${esc(dateStr)}</div>
-            </div>
-            <span class="badge ${spotlight?.status === 'live' ? 'badge-red' : 'badge-blue'}">
-              ${spotlight ? (spotlight.status === 'live' ? '<span class="pulse-dot"></span> LIVE NOW' : 'UPCOMING') : 'NO ACTIVE ROOMS'}
-            </span>
+      ${showQuickTools ? `
+        <section class="card" style="border-radius:18px;margin-bottom:18px;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+            <strong style="font-size:14px;">Quick Join by Code or Invite</strong>
+            <span style="font-size:12px;color:var(--cm-text-muted);">${esc(iceData.mediaStatus.notice)}</span>
           </div>
-
-          ${spotlight ? `
-            <div class="mtg-spotlight-next">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <code style="background:#232634;color:#fff;padding:3px 8px;border-radius:6px;font-size:12px;">${esc(spotlight.room_code)}</code>
-                <span style="font-size:12px;color:#9CA4B5;">${spotlight.active_participants} active · Host: ${esc(spotlight.host_name)}</span>
-              </div>
-              <strong style="font-size:16px;color:#fff;">${esc(spotlight.title)}</strong>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-primary btn-sm" data-enter-room="${esc(spotlight.id)}">
-                  ${spotlight.status === 'live' ? 'Join Live Room' : 'Enter Room'}
-                </button>
-                <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" data-copy-code="${esc(spotlight.room_code)}">Copy Code</button>
-              </div>
-            </div>
-          ` : `
-            <div class="mtg-spotlight-next">
-              <strong style="font-size:15px;">Your calendar is clear</strong>
-              <span style="font-size:13px;color:#9CA4B5;">Enter a room code below or open Rooms to begin collaborating.</span>
-            </div>
-          `}
-
-          <form id="hub-quick-join-form" style="display:flex;gap:8px;align-items:center;padding-top:10px;border-top:1px solid var(--cm-black-border);">
-            <input id="hub-quick-join-input" class="lib-dark-input" style="min-width:0;padding:8px 10px;font-size:13px;" placeholder="Room code (e.g. CS30-LIVE) or invite…" aria-label="Room code or invite" required />
-            <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">Join</button>
+          <form id="hub-quick-join-form" class="cm-search-row" style="margin-bottom:0;">
+            <input id="hub-quick-join-input" class="cm-pill-input" style="height:42px;" placeholder="Enter room code (e.g. CS30-LIVE) or invite URL…" aria-label="Room code or invite" required />
+            <button type="submit" class="btn btn-primary btn-sm cm-pill-btn" style="height:42px;padding:0 20px;">Join</button>
           </form>
-        </aside>
-      </section>
+        </section>
+      ` : ''}
 
-      <section class="card">
-        <div class="mtg-tabs-bar">
-          <div class="mtg-tab-group" role="tablist" aria-label="Meeting sections">
-            <button type="button" role="tab" aria-selected="${activeTab === 'upcoming'}" class="mtg-tab-btn ${activeTab === 'upcoming' ? 'active' : ''}" data-mtg-tab="upcoming">
-              Live &amp; Upcoming (${activeMeetings.length})
-            </button>
-            <button type="button" role="tab" aria-selected="${activeTab === 'previous'}" class="mtg-tab-btn ${activeTab === 'previous' ? 'active' : ''}" data-mtg-tab="previous">
-              Previous (${endedMeetings.length})
-            </button>
-            <button type="button" role="tab" aria-selected="${activeTab === 'recordings'}" class="mtg-tab-btn ${activeTab === 'recordings' ? 'active' : ''}" data-mtg-tab="recordings">
-              Recordings (${recData.recordings.length})
-            </button>
-          </div>
-          <span style="font-size:12.5px;color:var(--cm-text-muted);">${esc(iceData.mediaStatus.notice)}</span>
-        </div>
-
+      <section aria-label="Meeting Directory">
         ${activeTab === 'upcoming' ? (
           activeMeetings.length === 0
-            ? `<div class="empty-state">No active or upcoming rooms. ${isStaff ? 'Click "New Meeting" or "Schedule" above to create one.' : 'Use "Join with Code" above.'}</div>`
-            : `<div class="list-stack">
-                ${activeMeetings.map((m) => `
-                  <div class="list-row">
-                    <div style="min-width:220px;flex:1;">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                        <span class="badge ${m.status === 'live' ? 'badge-red' : 'badge-blue'}">${m.status === 'live' ? '● LIVE' : 'WAITING'}</span>
-                        <code>${esc(m.room_code)}</code>
-                        ${m.is_recording ? `<span class="badge badge-red"><span class="pulse-dot"></span> REC</span>` : ''}
-                        ${m.scheduled_start ? `<span style="font-size:12px;color:var(--cm-text-muted);">${esc(formatDateTime(m.scheduled_start))}</span>` : ''}
+            ? `<div class="empty-state">No active or upcoming rooms match. ${isStaff ? 'Tap "+ New Meeting" above to start one.' : 'Tap "Join Room" above.'}</div>`
+            : `<div class="cm-visual-grid-2">
+                ${activeMeetings.map((m) => {
+                  const isLive = m.status === 'live';
+                  const tone = isLive ? 'tone-red' : 'tone-blue';
+                  return `
+                    <article class="cm-visual-card" style="cursor:default;">
+                      <div class="cm-visual-cover ${tone}" data-enter-room="${esc(m.id)}" style="cursor:pointer;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                          <span class="badge ${isLive ? 'badge-red' : 'badge-neutral'}" style="font-size:10px;background:rgba(255,255,255,0.2);color:#fff;">
+                            ${isLive ? '<span class="pulse-dot" style="background:#fff;"></span> LIVE' : 'WAITING'}
+                          </span>
+                          <code style="background:rgba(11,11,15,0.45);color:#fff;padding:2px 7px;border-radius:999px;font-size:11px;">${esc(m.room_code)}</code>
+                        </div>
+                        <div>
+                          <div style="font-size:12px;opacity:0.9;font-weight:600;">Host: ${esc(m.host_name)}</div>
+                          <div style="font-size:11px;opacity:0.8;">${m.active_participants} inside · ${m.scheduled_start ? esc(formatDateTime(m.scheduled_start)) : 'Instant room'}</div>
+                        </div>
                       </div>
-                      <strong style="display:block;margin-top:6px;font-size:15.5px;">${esc(m.title)}</strong>
-                      <span style="font-size:12.5px;color:var(--cm-text-muted);">Host: ${esc(m.host_name)} · Active participants: ${m.active_participants}</span>
-                    </div>
-                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                      <button type="button" class="btn btn-secondary btn-sm" data-copy-code="${esc(m.room_code)}">Copy Code</button>
-                      <button type="button" class="btn btn-primary btn-sm" data-enter-room="${esc(m.id)}">${m.status === 'live' ? 'Join Room' : 'Enter Room'}</button>
-                    </div>
-                  </div>
-                `).join('')}
+                      <div class="cm-visual-bar">
+                        <div style="min-width:0;flex:1;">
+                          <div class="cm-visual-bar-title">${esc(m.title)}</div>
+                        </div>
+                        <div style="display:flex;gap:4px;flex-shrink:0;">
+                          <button type="button" class="btn btn-ghost btn-sm" style="color:#CFD5E2;padding:3px 7px;font-size:11px;" data-copy-code="${esc(m.room_code)}" title="Copy room code">Code</button>
+                          <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:4px 10px;font-size:11.5px;" data-enter-room="${esc(m.id)}">Join</button>
+                        </div>
+                      </div>
+                    </article>
+                  `;
+                }).join('')}
               </div>`
         ) : activeTab === 'previous' ? (
           endedMeetings.length === 0
             ? `<div class="empty-state">No ended meetings yet.</div>`
             : `<div class="list-stack">
                 ${endedMeetings.map((m) => `
-                  <div class="list-row">
-                    <div>
-                      <div style="display:flex;align-items:center;gap:8px;">
-                        <span class="badge badge-neutral">ENDED</span>
-                        <code>${esc(m.room_code)}</code>
-                      </div>
-                      <strong style="display:block;margin-top:4px;">${esc(m.title)}</strong>
-                      <span style="font-size:12.5px;color:var(--cm-text-muted);">Host: ${esc(m.host_name)} · Ended: ${esc(formatDateTime(m.ended_at || m.created_at))}</span>
+                  <article class="cm-row-card">
+                    <div class="cm-row-thumb soft">
+                      ${renderIcon('meetings', 20)}
+                      <span>${esc(m.room_code)}</span>
                     </div>
-                  </div>
+                    <div class="cm-row-body">
+                      <div class="cm-row-head">
+                        <h3 class="cm-row-title">${esc(m.title)}</h3>
+                        <span class="badge badge-neutral">ENDED</span>
+                      </div>
+                      <p class="cm-row-desc">Host: ${esc(m.host_name)} · Ended ${esc(formatDateTime(m.ended_at || m.created_at))}</p>
+                    </div>
+                  </article>
                 `).join('')}
               </div>`
         ) : (
-          recData.recordings.length === 0
+          filteredRecordings.length === 0
             ? `<div class="empty-state">No recordings saved yet. Hosts can record inside any live meeting room.</div>`
             : `<div class="list-stack">
-                ${recData.recordings.map((r) => `
-                  <div class="list-row">
-                    <div style="min-width:190px;flex:1;">
-                      <strong>${esc(r.title)}</strong>
-                      <div style="font-size:12.5px;color:var(--cm-text-muted);">
-                        ${esc(r.meeting_title)} · ${formatBytes(r.size_bytes)} · ${r.duration_seconds}s ·
-                        <span class="badge badge-neutral">${r.capture_mode === 'browser_fallback' ? 'Browser Capture' : 'Server SFU'}</span>
+                ${filteredRecordings.map((r) => `
+                  <article class="cm-row-card">
+                    <div class="cm-row-thumb">
+                      ${renderIcon('videos', 20)}
+                      <span>${r.duration_seconds}s</span>
+                    </div>
+                    <div class="cm-row-body">
+                      <div class="cm-row-head">
+                        <h3 class="cm-row-title">${esc(r.title)}</h3>
+                        <span class="badge badge-neutral">${r.capture_mode === 'browser_fallback' ? 'Capture' : 'SFU'}</span>
                       </div>
-                      <div style="font-size:12px;color:var(--cm-text-muted);">${esc(formatDateTime(r.created_at))}</div>
+                      <p class="cm-row-desc">${esc(r.meeting_title)} · ${formatBytes(r.size_bytes)} · ${esc(formatDateTime(r.created_at))}</p>
+                      <div class="cm-row-meta">
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          ${r.status === 'ready' ? `
+                            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:5px 12px;" data-play-rec="${esc(r.id)}" data-rec-title="${esc(r.title)}">Watch</button>
+                            <a class="btn btn-secondary btn-sm cm-pill-btn" style="padding:5px 12px;" href="/api/recordings/${encodeURIComponent(r.id)}/stream?download=1">Download</a>
+                          ` : `<span class="badge badge-neutral">${esc(r.status)}</span>`}
+                          ${(isStaff || r.created_by === user.id) ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);" data-del-rec="${esc(r.id)}">Delete</button>` : ''}
+                        </div>
+                      </div>
                     </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      ${r.status === 'ready' ? `
-                        <button type="button" class="btn btn-secondary btn-sm" data-play-rec="${esc(r.id)}" data-rec-title="${esc(r.title)}">Watch</button>
-                        <a class="btn btn-secondary btn-sm" href="/api/recordings/${encodeURIComponent(r.id)}/stream?download=1">Download</a>
-                      ` : `<span class="badge badge-neutral">${esc(r.status)}</span>`}
-                      ${(isStaff || r.created_by === user.id) ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);" data-del-rec="${esc(r.id)}">Delete</button>` : ''}
-                    </div>
-                  </div>
+                  </article>
                 `).join('')}
               </div>`
         )}
@@ -479,8 +426,29 @@ export async function renderMeetingsPage(container, ctx) {
     clockInterval = setInterval(() => {
       const el = document.getElementById('mtg-live-clock');
       if (!el) { stopClock(); return; }
-      el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const d = new Date();
+      el.textContent = `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}`;
     }, 15_000);
+
+    document.getElementById('mtg-filters-toggle')?.addEventListener('click', () => {
+      showQuickTools = !showQuickTools;
+      draw();
+    });
+    const mtgSearchInput = document.getElementById('mtg-search-input');
+    mtgSearchInput?.addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      const pos = e.target.selectionStart;
+      draw();
+      const restored = document.getElementById('mtg-search-input');
+      if (restored) {
+        restored.focus();
+        if (pos !== null) restored.setSelectionRange(pos, pos);
+      }
+    });
+    document.getElementById('mtg-search-clear')?.addEventListener('click', () => {
+      searchQuery = '';
+      draw();
+    });
 
     document.getElementById('hub-new-meeting')?.addEventListener('click', () => openModal('create'));
     document.getElementById('hub-schedule-meeting')?.addEventListener('click', () => openModal('schedule'));

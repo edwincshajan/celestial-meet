@@ -7,7 +7,7 @@ export async function renderLibraryPage(container, ctx) {
 
   let searchQuery = '';
   let category = query?.get('category') || 'all';
-  let bookmarkedOnly = false;
+  let bookmarkedOnly = query?.get('bookmarked') === '1';
   let allResources = [];
   let resources = [];
   let activeResource = null;
@@ -392,138 +392,123 @@ export async function renderLibraryPage(container, ctx) {
       : 0;
 
     container.innerHTML = `
-      <section class="lib-hero-grid" aria-label="Digital Library Command Header">
-        <div class="dash-banner" style="border-top:3px solid var(--cm-blue);">
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span class="badge badge-blue">CURATED KNOWLEDGE REPOSITORY</span>
-              ${isStaff ? `<button type="button" class="btn btn-primary btn-sm" id="lib-toggle-upload">+ Add Learning Material</button>` : ''}
-            </div>
-            <h1>Digital Library</h1>
-            <p style="margin:0;color:#AEB6C4;font-size:14px;">
-              Search books, study guides, course modules, and view-only protected digital notes with full-page preview.
-            </p>
-          </div>
-
-          <div class="lib-dark-search">
-            <form id="lib-search-form" style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="lib-search" class="lib-dark-input" placeholder="Search titles, authors, or subjects…" value="${esc(searchQuery)}" aria-label="Search library" />
-              <button type="submit" class="btn btn-primary btn-sm">Search Library</button>
-              ${searchQuery ? `<button type="button" class="btn btn-secondary btn-sm" id="lib-clear-search">Clear</button>` : ''}
-            </form>
-          </div>
+      <header class="cm-home-top" style="margin-bottom:14px;">
+        <div>
+          <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">${bookmarkedOnly ? 'Favorites &amp; Saved Notes' : 'Digital Library'}</h1>
+          <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);">
+            ${totalCount} resources · ${protectedCount} protected notes · Avg. ${avgProgress}% read
+          </p>
         </div>
+        <div class="cm-home-actions">
+          ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="lib-toggle-upload">+ Add Material</button>` : ''}
+        </div>
+      </header>
 
-        <div class="dash-kpi-grid" aria-label="Library metrics">
-          <button type="button" class="dash-kpi-card" data-lib-cat="all">
-            <div class="dash-kpi-head">
-              <span class="dash-kpi-icon">${renderIcon('library', 18)}</span>
-              <span class="badge badge-blue">Collection</span>
-            </div>
-            <div>
-              <div class="dash-kpi-num">${totalCount}</div>
-              <div class="dash-kpi-label">Total Library Items</div>
-            </div>
-            <div class="dash-kpi-foot">Show All →</div>
+      <form id="lib-search-form" class="cm-search-row">
+        <div class="cm-search-pill">
+          <span class="cm-search-pill-icon">${renderIcon('search', 18)}</span>
+          <input id="lib-search" class="cm-pill-input" placeholder="Search PDF, books, notes, or authors…" value="${esc(searchQuery)}" aria-label="Search library" />
+          ${searchQuery ? `<button type="button" class="cm-search-clear-btn" id="lib-clear-search" aria-label="Clear search">✕</button>` : ''}
+        </div>
+        <button type="submit" class="btn btn-dark btn-sm cm-pill-btn" style="height:46px;padding:0 18px;">Search</button>
+      </form>
+
+      <div class="cm-chip-rail" aria-label="Library categories">
+        ${[
+          { id: 'all', label: 'All' },
+          { id: 'protected_notes', label: 'Protected Notes' },
+          { id: 'book', label: 'Books' },
+          { id: 'guide', label: 'Guides' },
+          { id: 'course', label: 'Courses' },
+          { id: 'material', label: 'Materials' },
+        ].map((c) => `
+          <button type="button" class="cm-chip ${category === c.id ? (c.id === 'protected_notes' ? 'active-red' : 'active') : ''}" data-lib-cat="${c.id}">
+            ${c.label}
           </button>
-
-          <button type="button" class="dash-kpi-card" data-lib-cat="protected_notes">
-            <div class="dash-kpi-head">
-              <span class="dash-kpi-icon red">${renderIcon('admin', 18)}</span>
-              <span class="badge badge-red">No Download</span>
-            </div>
-            <div>
-              <div class="dash-kpi-num">${protectedCount}</div>
-              <div class="dash-kpi-label">Protected Digital Notes</div>
-            </div>
-            <div class="dash-kpi-foot" style="color:var(--cm-red);">Open Protected Notes →</div>
-          </button>
-
-          <button type="button" class="dash-kpi-card" id="lib-kpi-bmk">
-            <div class="dash-kpi-head">
-              <span class="dash-kpi-icon dark">${renderIcon('exams', 18)}</span>
-              <span class="badge badge-neutral">Saved</span>
-            </div>
-            <div>
-              <div class="dash-kpi-num">${bookmarkedCount}</div>
-              <div class="dash-kpi-label">Bookmarked Items</div>
-            </div>
-            <div class="dash-kpi-foot">${bookmarkedOnly ? 'Showing Bookmarks' : 'Filter Bookmarks →'}</div>
-          </button>
-
-          <div class="dash-kpi-card" style="cursor:default;">
-            <div class="dash-kpi-head">
-              <span class="dash-kpi-icon">${renderIcon('dashboard', 18)}</span>
-              <span class="badge badge-neutral">Study Tracker</span>
-            </div>
-            <div>
-              <div class="dash-kpi-num">${avgProgress}%</div>
-              <div class="dash-kpi-label">Avg. Reading Progress</div>
-            </div>
-            <div class="dash-kpi-foot" style="color:var(--cm-text-muted);">Synced per user</div>
-          </div>
-        </div>
-      </section>
-
-      <div class="card" style="margin-bottom:18px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          ${[
-            { id: 'all', label: 'All' },
-            { id: 'protected_notes', label: 'Digital Notes (Protected)' },
-            { id: 'book', label: 'Books' },
-            { id: 'guide', label: 'Guides' },
-            { id: 'course', label: 'Courses' },
-            { id: 'material', label: 'Materials' },
-          ].map((c) => `
-            <button type="button" class="btn btn-sm ${category === c.id ? (c.id === 'protected_notes' ? 'btn-danger' : 'btn-primary') : 'btn-secondary'}" data-lib-cat="${c.id}">
-              ${c.label}
-            </button>
-          `).join('')}
-        </div>
-        <div style="display:flex;align-items:center;gap:14px;">
-          <label class="checkbox-row">
-            <input type="checkbox" id="lib-bmk-only" ${bookmarkedOnly ? 'checked' : ''} /> Bookmarked Only
-          </label>
-          <span style="font-size:12.5px;color:var(--cm-text-muted);font-weight:600;">Showing ${resources.length}</span>
-        </div>
+        `).join('')}
+        <button type="button" class="cm-chip ${bookmarkedOnly ? 'active-blue' : ''}" id="lib-kpi-bmk">
+          ${bookmarkedOnly ? '♥ Favorites' : '♡ Favorites'} (${bookmarkedCount})
+        </button>
       </div>
 
-      <div class="grid-2" style="align-items:start;">
-        <section class="list-stack">
-          ${resources.length === 0 ? `<div class="empty-state">No library items match your filter.</div>` : resources.map((r) => {
-            const prot = isProtectedNote(r);
-            return `
-              <article class="card" style="padding:18px;border-color:${activeResource?.id === r.id ? 'var(--cm-blue)' : 'var(--cm-border)'};">
-                <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;">
-                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <span class="badge badge-blue">${esc(r.category[0].toUpperCase() + r.category.slice(1))}</span>
-                    <span class="badge badge-neutral">${esc(r.subject)}</span>
-                    ${r.is_sample ? `<span class="badge badge-neutral">Sample Content</span>` : ''}
-                    ${prot ? `<span class="badge badge-red">No Download · Protected</span>` : ''}
+      ${(!bookmarkedOnly && category === 'all' && !searchQuery && allResources.length > 0) ? `
+        <section aria-label="Recommended Library Shelf" style="margin-bottom:20px;">
+          <div class="cm-sec-head">
+            <h2>Recommend</h2>
+            <button type="button" class="cm-see-all" data-lib-cat="protected_notes">Protected Notes</button>
+          </div>
+          <div class="cm-visual-grid-3">
+            ${allResources.slice(0, 3).map((r, idx) => {
+              const prot = isProtectedNote(r);
+              const tone = prot ? 'tone-red' : idx === 1 ? 'tone-blue' : 'tone-black';
+              return `
+                <button type="button" class="cm-visual-card" data-full-res="${esc(r.id)}">
+                  <div class="cm-visual-cover cm-visual-cover-tall ${tone}">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="badge ${prot ? 'badge-red' : 'badge-blue'}" style="font-size:10px;background:rgba(255,255,255,0.18);color:#fff;">
+                        ${esc(r.category.toUpperCase())}
+                      </span>
+                      ${r.is_bookmarked ? `<span style="color:#fff;">${renderIcon('heartFilled', 15)}</span>` : ''}
+                    </div>
+                    <div style="font-size:12px;opacity:0.86;font-weight:600;">${esc(r.subject)}</div>
                   </div>
-                  <button type="button" class="btn btn-ghost btn-sm" data-bmk-id="${esc(r.id)}" aria-label="Toggle bookmark">
-                    ${r.is_bookmarked ? '★ Saved' : '☆ Bookmark'}
-                  </button>
-                </div>
-                <h2 style="margin:10px 0 4px;font-size:16.5px;">${esc(r.title)}</h2>
-                <div style="font-size:12.5px;color:var(--cm-text-muted);margin-bottom:8px;">By ${esc(r.author)} · Reading Progress: ${r.progress_percent}%</div>
-                <div class="dash-progress-track" style="margin-bottom:10px;"><div class="dash-progress-fill" style="width:${r.progress_percent}%;"></div></div>
-                <p style="margin:0 0 12px;font-size:13.5px;color:var(--cm-text-muted);">${esc(r.description)}</p>
-                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" data-full-res="${esc(r.id)}">${prot ? 'Open Full Preview' : 'Full Preview'}</button>
-                  <button type="button" class="btn btn-secondary btn-sm" data-open-res="${esc(r.id)}">Side Reader</button>
-                  ${r.file_name && Number(r.allow_download) !== 0
-                    ? `<a class="btn btn-secondary btn-sm" href="/api/library/${encodeURIComponent(r.id)}/file">Download (${formatBytes(r.size_bytes)})</a>`
-                    : prot
-                      ? `<span style="font-size:12px;color:var(--cm-red);font-weight:600;">View-Only Mode</span>`
-                      : ''}
-                </div>
-              </article>
-            `;
-          }).join('')}
+                  <div class="cm-visual-bar">
+                    <span class="cm-visual-bar-title">${esc(r.title)}</span>
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      <div class="grid-2" style="align-items:start;">
+        <section>
+          <div class="cm-sec-head">
+            <h2>${bookmarkedOnly ? 'Saved Favorites' : 'Featured Resources'}</h2>
+            <span style="font-size:12.5px;color:var(--cm-text-muted);font-weight:600;">${resources.length} items</span>
+          </div>
+          <div class="list-stack">
+            ${resources.length === 0 ? `<div class="empty-state">No library items match your filter.</div>` : resources.map((r) => {
+              const prot = isProtectedNote(r);
+              const thumbTone = prot ? 'red' : r.category === 'book' ? 'blue' : 'soft';
+              return `
+                <article class="cm-row-card" style="border-color:${activeResource?.id === r.id ? 'var(--cm-blue)' : 'var(--cm-border)'};">
+                  <div class="cm-row-thumb ${thumbTone}">
+                    ${renderIcon('library', 22)}
+                    <span>${esc(r.category[0].toUpperCase() + r.category.slice(1))}</span>
+                  </div>
+                  <div class="cm-row-body">
+                    <div class="cm-row-head">
+                      <h2 class="cm-row-title" style="font-size:15.5px;">${esc(r.title)}</h2>
+                      <button type="button" class="cm-heart-btn ${r.is_bookmarked ? 'saved' : ''}" data-bmk-id="${esc(r.id)}" aria-label="Toggle favorite">
+                        ${renderIcon(r.is_bookmarked ? 'heartFilled' : 'heart', 18)}
+                      </button>
+                    </div>
+                    <p class="cm-row-desc">${esc(r.description)}</p>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--cm-text-muted);">
+                      <span>${esc(r.author)}</span>
+                      <span>·</span>
+                      <span>${r.progress_percent}% read</span>
+                      ${prot ? `<span class="badge badge-red" style="font-size:10px;">View-Only</span>` : ''}
+                    </div>
+                    <div class="cm-row-meta" style="margin-top:4px;">
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:5px 12px;" data-full-res="${esc(r.id)}">${prot ? 'Open Protected' : 'Full Preview'}</button>
+                        <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:5px 12px;" data-open-res="${esc(r.id)}">Reader</button>
+                        ${r.file_name && Number(r.allow_download) !== 0
+                          ? `<a class="btn btn-secondary btn-sm cm-pill-btn" style="padding:5px 12px;" href="/api/library/${encodeURIComponent(r.id)}/file">Download (${formatBytes(r.size_bytes)})</a>`
+                          : ''}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
         </section>
 
-        <section class="card" style="position:sticky;top:76px;">
+        <section class="card" style="position:sticky;top:76px;border-radius:18px;">
           ${!activeResource ? `
             <div class="empty-state" style="border:none;">
               <strong>Select a resource</strong>

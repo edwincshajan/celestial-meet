@@ -139,107 +139,106 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
           </div>
         ` : ''}
         <div class="auth-split-grid">
-          <section class="card auth-form-card">
+          <section class="cm-auth-card" style="display:flex;flex-direction:column;justify-content:space-between;">
             <div>
-              <div class="auth-segmented" role="tablist" aria-label="Authentication mode">
-                <button type="button" role="tab" aria-selected="${isSignIn}" class="auth-seg-btn ${isSignIn ? 'active' : ''}" id="tab-signin">Sign In</button>
-                <button type="button" role="tab" aria-selected="${!isSignIn}" class="auth-seg-btn ${!isSignIn ? 'active' : ''}" id="tab-register">Create Account</button>
+              <div class="auth-segmented" role="tablist" aria-label="Authentication mode" style="border-radius:999px;padding:4px;">
+                <button type="button" role="tab" aria-selected="${isSignIn}" class="auth-seg-btn ${isSignIn ? 'active' : ''}" id="tab-signin" style="border-radius:999px;">Sign In</button>
+                <button type="button" role="tab" aria-selected="${!isSignIn}" class="auth-seg-btn ${!isSignIn ? 'active' : ''}" id="tab-register" style="border-radius:999px;">Sign Up</button>
               </div>
 
-              <span class="badge ${isSignIn ? 'badge-blue' : 'badge-red'}" style="margin-bottom:8px;">
-                ${isSignIn ? 'WORKSPACE ACCESS' : 'NEW ACADEMIC ACCOUNT'}
-              </span>
-              <h1 style="margin:0 0 6px;font-size:24px;letter-spacing:-0.02em;">
-                ${isSignIn ? 'Sign in to Celestial Meet' : 'Create your Celestial Meet account'}
-              </h1>
-              <p style="margin:0 0 18px;color:var(--cm-text-muted);font-size:14px;">
-                ${isSignIn ? 'Access live classes, secure timed exams, academic scheduling, and protected library notes.' : 'Join as a learner or instructor in seconds with encrypted account protection.'}
-              </p>
-
-              <div id="auth-error" class="card-soft-red" style="display:${oauthError ? 'block' : 'none'};margin-bottom:14px;font-size:13.5px;color:var(--cm-red);font-weight:600;" role="alert">${esc(oauthError)}</div>
-
-              <div class="oauth-stack" aria-label="Single Sign-On providers">
-                <button type="button" class="btn btn-oauth-google" id="btn-oauth-google">
-                  ${GOOGLE_SVG}
-                  <span>Continue with Google</span>
-                </button>
-                <button type="button" class="btn btn-oauth-apple" id="btn-oauth-apple">
-                  ${APPLE_SVG}
-                  <span>Continue with Apple</span>
-                </button>
+              <div class="cm-auth-header">
+                <h1>${isSignIn ? 'Welcome Back to Celestial Meet' : 'Create an account'}</h1>
+                <p>
+                  ${isSignIn
+                    ? 'Enter your email and password to continue'
+                    : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin-top">Login</button>`}
+                </p>
               </div>
-              ${(providers.google.configured || providers.apple.configured) ? `
-                <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:-8px 0 14px;font-size:11.5px;color:var(--cm-blue);font-weight:600;">
-                  ${providers.google.configured ? '<span>✓ Google Ready</span>' : ''}
-                  ${providers.apple.configured ? '<span>✓ Apple Ready</span>' : ''}
-                </div>
-              ` : ''}
 
-              <div class="auth-divider">or continue with email</div>
+              <div id="auth-error" class="card-soft-red" style="display:${oauthError ? 'block' : 'none'};margin-bottom:14px;font-size:13.5px;color:var(--cm-red);font-weight:600;border-radius:16px;" role="alert">${esc(oauthError)}</div>
 
-              <form id="auth-form" class="form-grid">
+              <form id="auth-form" class="form-grid" style="gap:14px;">
                 ${!isSignIn ? `
                   <div class="field">
-                    <label for="auth-name">Full Name</label>
-                    <input id="auth-name" class="input" type="text" required minlength="2" autocomplete="name" placeholder="Jordan Taylor" />
+                    <label for="auth-name" style="padding-left:6px;">Full Name</label>
+                    <input id="auth-name" class="cm-pill-input" type="text" required minlength="2" autocomplete="name" placeholder="Jordan Taylor" />
                   </div>
                   <div class="form-row">
                     <div class="field">
-                      <label for="auth-role">Account Role</label>
-                      <select id="auth-role" class="select">
+                      <label for="auth-role" style="padding-left:6px;">Account Role</label>
+                      <select id="auth-role" class="select" style="height:46px;border-radius:999px;border:1.5px solid #1E2534;padding:0 16px;">
                         <option value="learner">Learner</option>
                         <option value="instructor">Instructor</option>
                       </select>
                     </div>
                     <div class="field">
-                      <label for="auth-dept">Department</label>
-                      <input id="auth-dept" class="input" type="text" value="Computer Science" placeholder="Computer Science" />
+                      <label for="auth-dept" style="padding-left:6px;">Department</label>
+                      <input id="auth-dept" class="cm-pill-input" type="text" value="Computer Science" placeholder="Computer Science" />
                     </div>
                   </div>
                 ` : ''}
                 <div class="field">
-                  <label for="auth-email">Email Address</label>
-                  <input id="auth-email" class="input" type="email" required autocomplete="email" placeholder="you@celestialmeet.edu" />
+                  <label for="auth-email" style="padding-left:6px;">Email Address</label>
+                  <input id="auth-email" class="cm-pill-input" type="email" required autocomplete="email" placeholder="you@celestialmeet.edu" />
                 </div>
                 <div class="field">
-                  <label for="auth-password">Password</label>
+                  <label for="auth-password" style="padding-left:6px;">Password</label>
                   <div class="auth-pw-wrap">
-                    <input id="auth-password" class="input" type="password" required autocomplete="${isSignIn ? 'current-password' : 'new-password'}" minlength="${!isSignIn ? 8 : 1}" placeholder="${!isSignIn ? 'Minimum 8 characters' : 'Enter your password'}" />
-                    <button type="button" class="auth-pw-toggle" id="auth-pw-toggle" aria-label="Show password">Show</button>
+                    <input id="auth-password" class="cm-pill-input" style="padding-right:64px;" type="password" required autocomplete="${isSignIn ? 'current-password' : 'new-password'}" minlength="${!isSignIn ? 8 : 1}" placeholder="${!isSignIn ? 'Minimum 8 characters' : '••••••••'}" />
+                    <button type="button" class="auth-pw-toggle" id="auth-pw-toggle" style="right:12px;" aria-label="Show password">Show</button>
                   </div>
-                  ${!isSignIn ? '<span class="hint">Minimum 8 characters recommended for academic accounts.</span>' : ''}
                 </div>
-                <button type="submit" class="btn btn-primary btn-lg" id="auth-submit-btn" style="width:100%;margin-top:4px;">
-                  ${isSignIn ? 'Sign In to Workspace →' : 'Create Account →'}
+                <button type="submit" class="btn btn-primary cm-pill-btn-lg" id="auth-submit-btn" style="width:100%;margin-top:6px;">
+                  ${isSignIn ? 'Login' : 'Continue'}
                 </button>
               </form>
+
+              <div class="auth-divider" style="margin:20px 0 12px;">${isSignIn ? 'Or Login with' : 'Or Sign up with'}</div>
+
+              <div class="cm-social-row" aria-label="Single Sign-On providers">
+                <button type="button" class="cm-social-tile" id="btn-oauth-google" title="Continue with Google" aria-label="Continue with Google">
+                  ${GOOGLE_SVG}
+                </button>
+                <button type="button" class="cm-social-tile" id="btn-oauth-apple" title="Continue with Apple" aria-label="Continue with Apple">
+                  ${APPLE_SVG}
+                </button>
+              </div>
+              ${(providers.google.configured || providers.apple.configured) ? `
+                <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:11.5px;color:var(--cm-blue);font-weight:600;">
+                  ${providers.google.configured ? '<span>✓ Google Ready</span>' : ''}
+                  ${providers.apple.configured ? '<span>✓ Apple Ready</span>' : ''}
+                </div>
+              ` : ''}
             </div>
 
-            <div class="auth-switch-foot">
-              ${isSignIn
-                ? `New to Celestial Meet? <button type="button" class="auth-link-btn" id="switch-to-register">Create an account</button>`
-                : `Already have a Celestial Meet account? <button type="button" class="auth-link-btn" id="switch-to-signin">Sign in instead</button>`}
+            <div>
+              <div class="auth-switch-foot" style="border-top:none;padding-top:10px;">
+                ${isSignIn
+                  ? `New to Celestial Meet? <button type="button" class="auth-link-btn" id="switch-to-register">Sign Up</button>`
+                  : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin">Login</button>`}
+              </div>
+              ${!isSignIn ? `<p class="cm-auth-terms">By creating an account you agree to our Academic Terms of Use &amp; Privacy Policy.</p>` : ''}
             </div>
           </section>
 
-          <aside class="auth-showcase-card" aria-label="Workspace overview and demo accounts">
+          <aside class="auth-showcase-card" style="border-radius:22px;" aria-label="Workspace overview and demo accounts">
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="badge badge-blue">CONNECT. LEARN. ACHIEVE.</span>
-                <span style="font-size:11.5px;color:#9CA4B5;font-weight:600;">Role-Based Access</span>
+                <span style="font-size:11.5px;color:#9CA4B5;font-weight:600;">Instant Access</span>
               </div>
               <h2 style="margin:14px 0 6px;font-size:21px;color:#FFFFFF;letter-spacing:-0.015em;">
                 One calm hub for live classes, chat, exams &amp; notes
               </h2>
               <p style="margin:0;color:#AEB6C4;font-size:13.5px;line-height:1.55;">
-                Sign in with email or jump straight in with one-click demo access below—no extra setup needed.
+                Sign in with your account above or tap any demo role below to explore Celestial Meet right away.
               </p>
 
               <div class="auth-feature-grid">
-                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> HD Video Rooms</div>
-                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('chat', 15)}</span> Live Team Chat</div>
-                <div class="auth-feature-chip"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Online Exams</div>
-                <div class="auth-feature-chip"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Smart Calendar</div>
+                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> HD Video Rooms</div>
+                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('chat', 15)}</span> Live Team Chat</div>
+                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Online Exams</div>
+                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Smart Calendar</div>
               </div>
             </div>
 
@@ -325,6 +324,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     document.getElementById('tab-register')?.addEventListener('click', () => switchMode('register'));
     document.getElementById('switch-to-register')?.addEventListener('click', () => switchMode('register'));
     document.getElementById('switch-to-signin')?.addEventListener('click', () => switchMode('signin'));
+    document.getElementById('switch-to-signin-top')?.addEventListener('click', () => switchMode('signin'));
     document.getElementById('demo-guest-join-btn')?.addEventListener('click', () => navigate('/join/demo-invite-cs301'));
 
     document.getElementById('auth-pw-toggle')?.addEventListener('click', () => {

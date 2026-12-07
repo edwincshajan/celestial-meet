@@ -82,9 +82,9 @@ export function renderLandingPage(root, ctx) {
           </nav>
           <div class="landing-actions">
             ${user
-              ? `<button type="button" class="btn btn-primary btn-sm" id="landing-workspace-btn">Go to Workspace</button>`
-              : `<button type="button" class="btn btn-ghost btn-sm" style="color:#E5E9F0;border:1px solid var(--cm-black-border);" id="landing-signin-btn">Log In</button>
-                 <button type="button" class="btn btn-primary btn-sm" id="landing-signup-btn">Sign Up</button>`}
+              ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-workspace-btn">Go to Workspace</button>`
+              : `<button type="button" class="btn btn-ghost btn-sm cm-pill-btn" style="color:#E5E9F0;border:1px solid var(--cm-black-border);padding:8px 16px;" id="landing-signin-btn">Sign In</button>
+                 <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-signup-btn">Sign Up</button>`}
             <button type="button" class="mobile-menu-btn" id="landing-mobile-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
           </div>
         </div>
@@ -108,12 +108,12 @@ export function renderLandingPage(root, ctx) {
                 <span class="pulse-dot" style="background:var(--cm-blue);"></span>
                 Connect. Learn. Achieve.
               </div>
-              <h1>Meet, learn, and achieve in one secure platform.</h1>
-              <p>Host crystal-clear HD video classrooms, collaborate on shared whiteboards, run server-timed online exams, and study protected course notes in one connected Zoom-style workspace.</p>
+              <h1>Meet, learn, and improve your skills in one calm platform.</h1>
+              <p>Host crystal-clear HD video classrooms, collaborate in live team chat, take timed exams, and study protected notes—all in Celestial Meet.</p>
               <div class="hero-cta-row">
-                <button class="btn btn-primary btn-lg" id="hero-create-meeting">Host a Meeting</button>
-                <button class="btn btn-secondary btn-lg" id="hero-join-code">Join a Meeting</button>
-                <button type="button" class="btn btn-ghost" id="hero-install-mobile">Share &amp; Install App</button>
+                <button class="btn btn-primary cm-pill-btn-lg" id="hero-create-meeting">Host a Meeting</button>
+                <button class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #1E2534;" id="hero-join-code">Join a Meeting</button>
+                <button type="button" class="btn btn-ghost cm-pill-btn" id="hero-install-mobile">Get Mobile App</button>
               </div>
               <div class="hero-trust-strip" aria-label="Platform capabilities">
                 <span class="hero-trust-item"><span style="color:var(--cm-blue);">●</span> HD Video Classrooms</span>
@@ -277,24 +277,24 @@ export function renderLandingPage(root, ctx) {
             <h2>Explore the Celestial Meet Workspace</h2>
             <p>Every module below is live and backed by relational persistence. Filter by category or click any module to open it.</p>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">
+          <div class="cm-chip-rail">
             ${[
               { id: 'all', label: `All Modules (${SUITE_MODULES.length})` },
               { id: 'Communication', label: 'Communication' },
               { id: 'Productivity', label: 'Productivity' },
               { id: 'Spaces', label: 'Spaces' },
-              { id: 'Assessment', label: 'Assessment & Governance' },
+              { id: 'Assessment', label: 'Assessment & Notes' },
             ].map((tab) => `
-              <button type="button" class="btn btn-sm ${activeCategory === tab.id ? 'btn-dark' : 'btn-secondary'}" data-land-cat="${tab.id}">
+              <button type="button" class="cm-chip ${activeCategory === tab.id ? 'active' : ''}" data-land-cat="${tab.id}">
                 ${esc(tab.label)}
               </button>
             `).join('')}
           </div>
           <div class="suite-grid">
             ${filteredModules.map((m) => `
-              <button type="button" class="suite-card" data-suite-route="${esc(m.route)}">
+              <button type="button" class="suite-card" style="border-radius:16px;" data-suite-route="${esc(m.route)}">
                 <div>
-                  <div class="suite-icon ${m.tone === 'red' ? 'red' : m.tone === 'black' ? 'black' : ''}">
+                  <div class="suite-icon ${m.tone === 'red' ? 'red' : m.tone === 'black' ? 'black' : ''}" style="border-radius:12px;">
                     ${renderIcon(m.icon, 20)}
                   </div>
                   <h3>${esc(m.title)}</h3>
