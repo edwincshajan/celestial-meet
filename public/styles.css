@@ -10,6 +10,7 @@
   --cm-bg: #F7F8FA;
   --cm-blue-soft: #EAF2FF;
   --cm-red-soft: #FDECEC;
+  --cm-green: #16A34A;
   --cm-text: #0B0B0F;
   --cm-text-muted: #525866;
   --cm-border: #E5E9F0;
@@ -85,8 +86,8 @@ button, input, select, textarea {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 16px;
-  border-radius: var(--cm-radius-sm);
+  padding: 9px 18px;
+  border-radius: 999px;
   border: 1px solid transparent;
   font-weight: 600;
   font-size: 14px;
@@ -156,7 +157,7 @@ button, input, select, textarea {
 .card {
   background: var(--cm-white);
   border: 1px solid var(--cm-border);
-  border-radius: var(--cm-radius-md);
+  border-radius: 18px;
   box-shadow: var(--cm-shadow-sm);
   padding: 20px;
 }
@@ -183,8 +184,8 @@ button, input, select, textarea {
   width: 100%;
   background: var(--cm-white);
   border: 1px solid var(--cm-border);
-  border-radius: var(--cm-radius-sm);
-  padding: 9px 12px;
+  border-radius: 12px;
+  padding: 10px 14px;
   font-size: 14px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -941,7 +942,8 @@ button, input, select, textarea {
 .stat-card {
   background: var(--cm-white);
   border: 1px solid var(--cm-border);
-  border-radius: var(--cm-radius-md);
+  border-radius: 16px;
+  box-shadow: var(--cm-shadow-sm);
   padding: 16px;
 }
 .stat-label { font-size: 12px; font-weight: 600; color: var(--cm-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
@@ -977,10 +979,11 @@ button, input, select, textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--cm-border);
-  border-radius: var(--cm-radius-sm);
+  border-radius: 16px;
   background: var(--cm-white);
+  box-shadow: var(--cm-shadow-sm);
 }
 
 /* Meeting Room */

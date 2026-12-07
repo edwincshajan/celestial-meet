@@ -55,6 +55,8 @@ export function verifyParticipantTicket(
 export function buildIceConfig(config: AppConfig, identityKey: string) {
   const iceServers: Array<{ urls: string; username?: string; credential?: string }> = [
     { urls: config.stunUrl },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
   ];
   const turnConfigured = Boolean(
     config.turnUrl && ((config.turnUsername && config.turnCredential) || config.turnSharedSecret)
