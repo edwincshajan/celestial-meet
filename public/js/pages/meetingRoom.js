@@ -46,6 +46,27 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   let invites = data.invites || [];
   const iceConfig = data.ice;
   const isHost = Boolean(user && (user.id === meeting.host_id || user.role === 'admin'));
+  const getSelfParticipant = () => participants.find((p) => p.id === ticketObj.participantId);
+  const isCohost = () => getSelfParticipant()?.role === 'cohost' || ticketObj.role === 'cohost';
+  const isPrivileged = () => isHost || isCohost();
+
+  const roomPerms = {
+    allowParticipantShare: false,
+    allowParticipantRecord: false,
+    allowParticipantWhiteboard: false,
+  };
+  const myGrantedPerms = {
+    screen_share: false,
+    recording: false,
+    whiteboard: false,
+  };
+  let pendingPermRequests = []; // [{ participantId, displayName, permission }]
+  let permModalType = null; // null | 'screen_share' | 'recording' | 'whiteboard'
+  let wbFullscreen = false;
+
+  const canShareScreen = () => isPrivileged() || roomPerms.allowParticipantShare || myGrantedPerms.screen_share;
+  const canRecord = () => isPrivileged() || roomPerms.allowParticipantRecord || myGrantedPerms.recording;
+  const canEditWhiteboard = () => isPrivileged() || roomPerms.allowParticipantWhiteboard || myGrantedPerms.whiteboard;
 
   let localStream = null;
   let screenStream = null;
@@ -649,6 +670,12 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
           stopAudioMeter();
           localStream?.getAudioTracks().forEach((t) => { t.enabled = false; });
           showToast('Host muted your microphone.');
+        } else if (msg.action === 'make_cohost') {
+          ticketObj.role = 'cohost';
+          showToast('You were promoted to Co-Host! You can now share, record, and manage room permissions.');
+        } else if (msg.action === 'revoke_cohost') {
+          ticketObj.role = 'learner';
+          showToast('Your Co-Host role was removed by the Host.');
         } else if (msg.action === 'remove') {
           showToast('You were removed from the meeting by the host.', 'error');
           cleanupRoom();
@@ -657,6 +684,36 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         }
       }
       await refreshRoomData();
+    } else if (msg.type === 'permission_request') {
+      if (isPrivileged() && msg.fromParticipantId && msg.permission) {
+        const exists = pendingPermRequests.some((r) => r.participantId === msg.fromParticipantId && r.permission === msg.permission);
+        if (!exists) {
+          pendingPermRequests.push({
+            participantId: msg.fromParticipantId,
+            displayName: msg.fromDisplayName || 'Participant',
+            permission: msg.permission,
+          });
+          showToast(`${msg.fromDisplayName || 'A participant'} requested permission to ${msg.permission.replace('_', ' ')}.`);
+          draw();
+        }
+      }
+    } else if (msg.type === 'permission_response') {
+      if (msg.targetParticipantId === ticketObj.participantId && msg.permission) {
+        myGrantedPerms[msg.permission] = Boolean(msg.granted);
+        showToast(
+          msg.granted
+            ? `${msg.byDisplayName || 'Host'} granted your ${msg.permission.replace('_', ' ')} permission!`
+            : `${msg.byDisplayName || 'Host'} declined your ${msg.permission.replace('_', ' ')} request.`,
+          msg.granted ? 'success' : 'error'
+        );
+        draw();
+      }
+    } else if (msg.type === 'room_permissions') {
+      roomPerms.allowParticipantShare = Boolean(msg.allowParticipantShare);
+      roomPerms.allowParticipantRecord = Boolean(msg.allowParticipantRecord);
+      roomPerms.allowParticipantWhiteboard = Boolean(msg.allowParticipantWhiteboard);
+      showToast(`${msg.byDisplayName || 'Host'} updated room permissions.`);
+      draw();
     } else if (msg.type === 'participant_joined' || msg.type === 'media_state') {
       await refreshRoomData();
     } else if (msg.type === 'attendance_updated') {
@@ -1634,6 +1691,22 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               </div>
             ` : ''}
 
+            ${isPrivileged() && pendingPermRequests.length > 0 ? `
+              <div class="zoom-perm-banner" role="alert">
+                <div style="font-size:13px;">
+                  <strong>Permission Request:</strong>
+                  <span style="margin-left:6px;">
+                    ${esc(pendingPermRequests[0].displayName)} wants to
+                    <strong>${pendingPermRequests[0].permission === 'screen_share' ? 'Share Screen' : pendingPermRequests[0].permission === 'recording' ? 'Record Session' : 'Draw on Whiteboard'}</strong>
+                  </span>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="btn btn-primary btn-sm" id="perm-allow-btn">Allow</button>
+                  <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="perm-deny-btn">Decline</button>
+                </div>
+              </div>
+            ` : ''}
+
             ${meeting.is_recording && !isRecorderActive ? `
               <div class="zoom-notice-bar recording" role="status">
                 <div>
@@ -1699,7 +1772,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
             ` : `
               <div class="zoom-video-stage">
                 ${stageShowsShare ? `
-                  <div class="meeting-share-stage ${effectiveStage === 'split' ? 'split' : ''}">
+                  <div class="meeting-share-stage ${effectiveStage === 'split' ? 'split' : effectiveStage === 'whiteboard' ? 'wb-only' : ''}">
                     ${renderScreenPanel ? `
                       <div class="share-panel" aria-label="Shared Screen on Meeting Screen">
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -1713,68 +1786,80 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                     ` : ''}
 
                     ${renderWbPanel ? `
-                      <div class="zoom-wb-workspace" aria-label="Zoom Whiteboard Workspace">
+                      <div class="zoom-wb-workspace ${wbFullscreen ? 'wb-fullscreen' : ''}" id="zoom-wb-workspace" aria-label="Zoom Whiteboard Workspace">
                         <div class="zoom-wb-header">
                           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span class="badge badge-blue">Whiteboard</span>
+                            <span class="badge badge-blue">Zoom Whiteboard</span>
                             <strong style="font-size:13.5px;color:#fff;">${esc(meeting.room_code)}</strong>
-                            <span style="font-size:11.5px;color:#9CA4B5;">Live sync &amp; auto-saved</span>
+                            ${!canEditWhiteboard() ? `<span class="badge badge-neutral" style="background:#232634;color:#CFD5E2;">View Only</span>` : `<span style="font-size:11.5px;color:#9CA4B5;">Live sync &amp; auto-saved</span>`}
                           </div>
                           <div class="zoom-wb-actions">
-                            <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="mtg-wb-undo" ${wbElements.length === 0 ? 'disabled' : ''} title="Undo">${ZOOM_ICONS.wbUndo}</button>
-                            <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="mtg-wb-redo" ${wbRedoStack.length === 0 ? 'disabled' : ''} title="Redo">${ZOOM_ICONS.wbRedo}</button>
+                            ${canEditWhiteboard() ? `
+                              <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="mtg-wb-undo" ${wbElements.length === 0 ? 'disabled' : ''} title="Undo">${ZOOM_ICONS.wbUndo}</button>
+                              <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="mtg-wb-redo" ${wbRedoStack.length === 0 ? 'disabled' : ''} title="Redo">${ZOOM_ICONS.wbRedo}</button>
+                            ` : `
+                              <button type="button" class="btn btn-primary btn-sm" id="wb-request-edit-btn">Request Annotate</button>
+                            `}
                             <div class="zoom-wb-zoom-group" aria-label="Canvas Zoom">
                               <button type="button" class="zoom-wb-zoom-btn" id="mtg-wb-zoom-out" title="Zoom Out">−</button>
                               <button type="button" class="zoom-wb-zoom-btn" id="mtg-wb-zoom-reset" title="Reset Zoom">${Math.round(wbZoom * 100)}%</button>
                               <button type="button" class="zoom-wb-zoom-btn" id="mtg-wb-zoom-in" title="Zoom In">+</button>
                             </div>
-                            <button type="button" class="btn btn-secondary btn-sm" id="mtg-wb-share-room">Share to Room</button>
-                            <button type="button" class="btn btn-danger btn-sm" id="mtg-wb-clear">Clear</button>
+                            <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="mtg-wb-fullscreen-btn">${wbFullscreen ? 'Exit Full Screen' : 'Full Screen'}</button>
+                            ${canEditWhiteboard() ? `
+                              <button type="button" class="btn btn-secondary btn-sm" id="mtg-wb-share-room">Share to Room</button>
+                              <button type="button" class="btn btn-danger btn-sm" id="mtg-wb-clear">Clear</button>
+                            ` : ''}
                             <button type="button" class="btn btn-primary btn-sm" id="mtg-wb-export">Export PNG</button>
+                            <button type="button" class="btn btn-danger btn-sm" id="mtg-wb-close-btn">Close</button>
                           </div>
                         </div>
 
-                        <div class="zoom-wb-stage" id="zoom-wb-stage">
-                          <aside class="zoom-wb-rail" aria-label="Whiteboard drawing tools">
-                            ${[
-                              { id: 'select', label: 'Select & Move', icon: ZOOM_ICONS.wbSelect },
-                              { id: 'pen', label: 'Pen', icon: ZOOM_ICONS.wbPen },
-                              { id: 'highlighter', label: 'Highlighter', icon: ZOOM_ICONS.wbHighlight },
-                              { id: 'eraser', label: 'Eraser', icon: ZOOM_ICONS.wbEraser },
-                            ].map((t) => `<button type="button" class="zoom-wb-tool-btn ${wbTool === t.id ? 'active' : ''}" data-mtg-wb-tool="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}</button>`).join('')}
-                            <div class="zoom-wb-divider"></div>
-                            ${[
-                              { id: 'rect', label: 'Rectangle', icon: ZOOM_ICONS.wbRect },
-                              { id: 'ellipse', label: 'Circle / Ellipse', icon: ZOOM_ICONS.wbEllipse },
-                              { id: 'arrow', label: 'Arrow', icon: ZOOM_ICONS.wbArrow },
-                              { id: 'line', label: 'Line', icon: ZOOM_ICONS.wbLine },
-                            ].map((t) => `<button type="button" class="zoom-wb-tool-btn ${wbTool === t.id ? 'active' : ''}" data-mtg-wb-tool="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}</button>`).join('')}
-                            <div class="zoom-wb-divider"></div>
-                            ${[
-                              { id: 'text', label: 'Text Box', icon: ZOOM_ICONS.wbText },
-                              { id: 'sticky', label: 'Sticky Note', icon: ZOOM_ICONS.wbSticky },
-                            ].map((t) => `<button type="button" class="zoom-wb-tool-btn ${wbTool === t.id ? 'active' : ''}" data-mtg-wb-tool="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}</button>`).join('')}
-                          </aside>
+                        <div class="zoom-wb-stage" id="zoom-wb-stage" style="${!canEditWhiteboard() ? 'padding-left:14px;' : ''}">
+                          ${canEditWhiteboard() ? `
+                            <aside class="zoom-wb-rail" aria-label="Whiteboard drawing tools">
+                              ${[
+                                { id: 'select', label: 'Select & Move', icon: ZOOM_ICONS.wbSelect },
+                                { id: 'pen', label: 'Pen', icon: ZOOM_ICONS.wbPen },
+                                { id: 'highlighter', label: 'Highlighter', icon: ZOOM_ICONS.wbHighlight },
+                                { id: 'eraser', label: 'Eraser', icon: ZOOM_ICONS.wbEraser },
+                              ].map((t) => `<button type="button" class="zoom-wb-tool-btn ${wbTool === t.id ? 'active' : ''}" data-mtg-wb-tool="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}</button>`).join('')}
+                              <div class="zoom-wb-divider"></div>
+                              ${[
+                                { id: 'rect', label: 'Rectangle', icon: ZOOM_ICONS.wbRect },
+                                { id: 'ellipse', label: 'Circle / Ellipse', icon: ZOOM_ICONS.wbEllipse },
+                                { id: 'arrow', label: 'Arrow', icon: ZOOM_ICONS.wbArrow },
+                                { id: 'line', label: 'Line', icon: ZOOM_ICONS.wbLine },
+                              ].map((t) => `<button type="button" class="zoom-wb-tool-btn ${wbTool === t.id ? 'active' : ''}" data-mtg-wb-tool="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}</button>`).join('')}
+                              <div class="zoom-wb-divider"></div>
+                              ${[
+                                { id: 'text', label: 'Text Box', icon: ZOOM_ICONS.wbText },
+                                { id: 'sticky', label: 'Sticky Note', icon: ZOOM_ICONS.wbSticky },
+                              ].map((t) => `<button type="button" class="zoom-wb-tool-btn ${wbTool === t.id ? 'active' : ''}" data-mtg-wb-tool="${t.id}" title="${t.label}" aria-label="${t.label}">${t.icon}</button>`).join('')}
+                            </aside>
+                          ` : ''}
 
                           <div class="zoom-wb-canvas-wrap" id="zoom-wb-canvas-wrap" style="transform:scale(${wbZoom});">
-                            <canvas id="mtg-wb-canvas" class="wb-canvas" width="960" height="440" style="cursor:${wbTool === 'select' ? 'move' : wbTool === 'text' ? 'text' : wbTool === 'eraser' ? 'cell' : 'crosshair'};"></canvas>
+                            <canvas id="mtg-wb-canvas" class="wb-canvas" width="960" height="440" style="cursor:${!canEditWhiteboard() ? 'default' : wbTool === 'select' ? 'move' : wbTool === 'text' ? 'text' : wbTool === 'eraser' ? 'cell' : 'crosshair'};"></canvas>
                           </div>
 
-                          <div class="zoom-wb-bottom-bar" aria-label="Color and stroke width">
-                            ${[
-                              { hex: '#0B0B0F', name: 'Black' },
-                              { hex: '#155EEF', name: 'Cobalt Blue' },
-                              { hex: '#D62828', name: 'Red' },
-                              { hex: '#16A34A', name: 'Emerald' },
-                              { hex: '#D97706', name: 'Amber' },
-                            ].map((c) => `<button type="button" class="zoom-wb-color-dot ${wbColor === c.hex ? 'active' : ''}" style="background:${c.hex};" data-mtg-wb-color="${c.hex}" title="${c.name}" aria-label="${c.name}"></button>`).join('')}
-                            <div style="width:1px;height:16px;background:#E2E8F0;margin:0 2px;"></div>
-                            ${[
-                              { w: 2.5, dot: 4, label: 'Thin' },
-                              { w: 5, dot: 7, label: 'Medium' },
-                              { w: 8, dot: 10, label: 'Thick' },
-                            ].map((s) => `<button type="button" class="zoom-wb-size-btn ${wbStrokeWidth === s.w ? 'active' : ''}" data-mtg-wb-size="${s.w}" title="${s.label} stroke" aria-label="${s.label} stroke"><span style="width:${s.dot}px;height:${s.dot}px;border-radius:50%;background:#0B0B0F;display:inline-block;"></span></button>`).join('')}
-                          </div>
+                          ${canEditWhiteboard() ? `
+                            <div class="zoom-wb-bottom-bar" aria-label="Color and stroke width">
+                              ${[
+                                { hex: '#0B0B0F', name: 'Black' },
+                                { hex: '#155EEF', name: 'Cobalt Blue' },
+                                { hex: '#D62828', name: 'Red' },
+                                { hex: '#16A34A', name: 'Emerald' },
+                                { hex: '#D97706', name: 'Amber' },
+                              ].map((c) => `<button type="button" class="zoom-wb-color-dot ${wbColor === c.hex ? 'active' : ''}" style="background:${c.hex};" data-mtg-wb-color="${c.hex}" title="${c.name}" aria-label="${c.name}"></button>`).join('')}
+                              <div style="width:1px;height:16px;background:#E2E8F0;margin:0 2px;"></div>
+                              ${[
+                                { w: 2.5, dot: 4, label: 'Thin' },
+                                { w: 5, dot: 7, label: 'Medium' },
+                                { w: 8, dot: 10, label: 'Thick' },
+                              ].map((s) => `<button type="button" class="zoom-wb-size-btn ${wbStrokeWidth === s.w ? 'active' : ''}" data-mtg-wb-size="${s.w}" title="${s.label} stroke" aria-label="${s.label} stroke"><span style="width:${s.dot}px;height:${s.dot}px;border-radius:50%;background:#0B0B0F;display:inline-block;"></span></button>`).join('')}
+                            </div>
+                          ` : ''}
                         </div>
                       </div>
                     ` : ''}
@@ -1812,18 +1897,31 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
               ${activeDrawer === 'participants' ? `
                 <div class="zoom-drawer-body">
+                  ${isPrivileged() ? `
+                    <div style="background:#171923;border:1px solid #262A3A;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+                      <strong style="display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:8px;">Host &amp; Co-Host Security</strong>
+                      <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#E2E8F0;">
+                        <label class="checkbox-row"><input type="checkbox" id="perm-share-toggle" ${roomPerms.allowParticipantShare ? 'checked' : ''} /> Allow Participants to Share Screen</label>
+                        <label class="checkbox-row"><input type="checkbox" id="perm-record-toggle" ${roomPerms.allowParticipantRecord ? 'checked' : ''} /> Allow Participants to Record</label>
+                        <label class="checkbox-row"><input type="checkbox" id="perm-wb-toggle" ${roomPerms.allowParticipantWhiteboard ? 'checked' : ''} /> Allow Whiteboard Annotate</label>
+                      </div>
+                    </div>
+                  ` : ''}
                   ${participants.map((p) => `
                     <div class="zoom-participant-row ${p.id === ticketObj.participantId && audioEnabled && localSpeaking ? 'is-speaking' : ''}" id="participant-row-${esc(p.id)}">
                       <div style="min-width:0;">
                         <strong style="font-size:13px;color:#fff;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                           ${esc(p.display_name)}${p.id === ticketObj.participantId ? ' (You)' : ''}
                         </strong>
-                        <span style="font-size:11px;color:#9CA4B5;">${esc(p.role)} · ${esc(p.status)}</span>
+                        <span style="font-size:11px;color:${p.role === 'host' || p.role === 'cohost' ? '#93C5FD' : '#9CA4B5'};">${esc(p.role.toUpperCase())} · ${esc(p.status)}</span>
                       </div>
-                      <div style="display:flex;align-items:center;gap:4px;">
+                      <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
                         <span style="display:inline-flex;align-items:center;gap:3px;">${(p.id === ticketObj.participantId ? audioEnabled : p.audio_enabled) ? renderAnimatedMic() : ZOOM_ICONS.miniMicOff}</span>
-                        ${isHost && p.id !== ticketObj.participantId ? `
+                        ${isPrivileged() && p.id !== ticketObj.participantId ? `
                           ${p.status === 'waiting' ? `<button type="button" class="btn btn-primary btn-sm" style="padding:3px 8px;font-size:11px;" data-p-act="admit" data-p-id="${esc(p.id)}">Admit</button>` : ''}
+                          ${isHost && p.role !== 'host' ? `
+                            <button type="button" class="btn btn-dark btn-sm" style="padding:3px 8px;font-size:11px;border-color:#303445;" data-p-act="${p.role === 'cohost' ? 'revoke_cohost' : 'make_cohost'}" data-p-id="${esc(p.id)}">${p.role === 'cohost' ? 'Revoke Co-Host' : 'Make Co-Host'}</button>
+                          ` : ''}
                           <button type="button" class="btn btn-dark btn-sm" style="padding:3px 8px;font-size:11px;border-color:#303445;" data-p-act="mute" data-p-id="${esc(p.id)}">Mute</button>
                           <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px;font-size:11px;color:#F87171;" data-p-act="remove" data-p-id="${esc(p.id)}">Remove</button>
                         ` : ''}
@@ -1945,7 +2043,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
             </button>
             <button type="button" class="zoom-dock-btn ${screenSharing ? 'active-blue' : 'active-green'}" id="toggle-screen-btn">
               ${ZOOM_ICONS.share}
-              <span>${screenSharing ? 'Stop Share' : 'Share Screen'}</span>
+              <span>${screenSharing ? 'Stop Share' : canShareScreen() ? 'Share Screen' : 'Share 🔒'}</span>
             </button>
             <button type="button" class="zoom-dock-btn ${showWhiteboard ? 'active-blue' : ''}" id="toggle-wb-btn">
               ${ZOOM_ICONS.wb}
@@ -1961,9 +2059,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                 <span>Stop Rec</span>
               </button>
             ` : `
-              <button type="button" class="zoom-dock-btn ${recMenuOpen ? 'active-red' : ''}" id="toggle-rec-btn" title="${isHost ? 'Record to Cloud or Computer' : 'Record on this Computer'}">
+              <button type="button" class="zoom-dock-btn ${recMenuOpen ? 'active-red' : ''}" id="toggle-rec-btn" title="${isPrivileged() ? 'Record to Cloud or Computer' : 'Host/Co-Host Recording'}">
                 ${ZOOM_ICONS.record}
-                <span>Record</span>
+                <span>${canRecord() ? 'Record' : 'Record 🔒'}</span>
               </button>
             `}
             <button type="button" class="zoom-dock-btn ${settingsOpen ? 'active-blue' : ''}" id="open-settings-btn" title="Audio, Video &amp; Meeting Settings">
@@ -1983,7 +2081,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
             <button type="button" class="zoom-leave-btn" id="leave-room-btn">Leave</button>
           </div>
         </footer>
-        ${recMenuOpen && isHost && !isRecorderActive ? `
+        ${recMenuOpen && isPrivileged() && !isRecorderActive ? `
           <div class="zoom-rec-menu" id="zoom-rec-menu" role="menu" aria-label="Recording options">
             <button type="button" class="zoom-rec-menu-item" id="rec-mode-local" role="menuitem">
               <strong>Record on this Computer</strong>
@@ -1993,6 +2091,26 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               <strong>Record to Celestial Cloud</strong>
               <span>Save to Private Object Storage &amp; notify participants</span>
             </button>
+          </div>
+        ` : ''}
+        ${permModalType ? `
+          <div class="zoom-settings-backdrop" id="zoom-perm-req-modal" role="dialog" aria-modal="true" aria-labelledby="perm-req-title">
+            <div class="modal-card" style="max-width:440px;background:#141620;color:#fff;border:1px solid #262A3A;border-radius:18px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <span class="badge badge-blue">HOST PERMISSION REQUIRED</span>
+                <button type="button" class="btn btn-ghost btn-sm" style="color:#9CA4B5;" id="close-perm-req-modal" aria-label="Close">✕</button>
+              </div>
+              <h2 id="perm-req-title" style="margin:0 0 8px;font-size:19px;color:#fff;">
+                ${permModalType === 'screen_share' ? 'Screen Sharing Restricted' : permModalType === 'recording' ? 'Recording Restricted' : 'Whiteboard Editing Restricted'}
+              </h2>
+              <p style="margin:0 0 18px;font-size:13.5px;color:#AEB6C4;">
+                Only the meeting Host and Co-Hosts can ${permModalType === 'screen_share' ? 'share their screen' : permModalType === 'recording' ? 'record this session' : 'draw or annotate on the whiteboard'} right now. Ask the Host to enable permission for you?
+              </p>
+              <div style="display:flex;justify-content:flex-end;gap:10px;">
+                <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="cancel-perm-req-modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="send-perm-req-btn">Request Permission</button>
+              </div>
+            </div>
           </div>
         ` : ''}
         ${settingsOpen ? renderSettingsModal() : ''}
@@ -2167,16 +2285,84 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       draw();
     });
 
+    document.getElementById('perm-allow-btn')?.addEventListener('click', () => {
+      const req = pendingPermRequests.shift();
+      if (req && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'permission_response', targetParticipantId: req.participantId, permission: req.permission, granted: true }));
+      }
+      draw();
+    });
+    document.getElementById('perm-deny-btn')?.addEventListener('click', () => {
+      const req = pendingPermRequests.shift();
+      if (req && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'permission_response', targetParticipantId: req.participantId, permission: req.permission, granted: false }));
+      }
+      draw();
+    });
+    document.getElementById('close-perm-req-modal')?.addEventListener('click', () => { permModalType = null; draw(); });
+    document.getElementById('cancel-perm-req-modal')?.addEventListener('click', () => { permModalType = null; draw(); });
+    document.getElementById('send-perm-req-btn')?.addEventListener('click', () => {
+      if (permModalType && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'permission_request', permission: permModalType }));
+        showToast('Permission request sent to the Host & Co-Hosts.');
+      }
+      permModalType = null;
+      draw();
+    });
+
+    const broadcastRoomPerms = () => {
+      if (ws.readyState === WebSocket.OPEN && isPrivileged()) {
+        ws.send(JSON.stringify({ type: 'room_permissions', ...roomPerms }));
+      }
+    };
+    document.getElementById('perm-share-toggle')?.addEventListener('change', (e) => {
+      roomPerms.allowParticipantShare = e.target.checked;
+      broadcastRoomPerms();
+    });
+    document.getElementById('perm-record-toggle')?.addEventListener('change', (e) => {
+      roomPerms.allowParticipantRecord = e.target.checked;
+      broadcastRoomPerms();
+    });
+    document.getElementById('perm-wb-toggle')?.addEventListener('change', (e) => {
+      roomPerms.allowParticipantWhiteboard = e.target.checked;
+      broadcastRoomPerms();
+    });
+
     document.getElementById('toggle-wb-btn')?.addEventListener('click', () => {
+      if (!showWhiteboard && !canEditWhiteboard()) {
+        permModalType = 'whiteboard';
+        draw();
+        return;
+      }
       showWhiteboard = !showWhiteboard;
+      if (!showWhiteboard) wbFullscreen = false;
       if (showWhiteboard) {
+        wbFullscreen = true; // Launch in Zoom-style full-screen whiteboard view
         stageFocus = hasScreenShare ? 'split' : 'whiteboard';
       } else {
         stageFocus = hasScreenShare ? 'screen' : 'auto';
       }
-      if (ws.readyState === WebSocket.OPEN) {
+      if (ws.readyState === WebSocket.OPEN && canEditWhiteboard()) {
         ws.send(JSON.stringify({ type: 'whiteboard_share', active: showWhiteboard }));
       }
+      draw();
+    });
+
+    document.getElementById('mtg-wb-fullscreen-btn')?.addEventListener('click', () => {
+      wbFullscreen = !wbFullscreen;
+      draw();
+    });
+    document.getElementById('mtg-wb-close-btn')?.addEventListener('click', () => {
+      showWhiteboard = false;
+      wbFullscreen = false;
+      stageFocus = hasScreenShare ? 'screen' : 'auto';
+      if (ws.readyState === WebSocket.OPEN && canEditWhiteboard()) {
+        ws.send(JSON.stringify({ type: 'whiteboard_share', active: false }));
+      }
+      draw();
+    });
+    document.getElementById('wb-request-edit-btn')?.addEventListener('click', () => {
+      permModalType = 'whiteboard';
       draw();
     });
 
@@ -2255,6 +2441,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         };
 
         canvas.addEventListener('pointerdown', (ev) => {
+          if (!canEditWhiteboard()) return;
           const pt = getPt(ev);
           if (wbTool === 'text' || wbTool === 'sticky') {
             ev.preventDefault();
@@ -2425,6 +2612,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         stopScreenShare();
         return;
       }
+      if (!canShareScreen()) {
+        permModalType = 'screen_share';
+        draw();
+        return;
+      }
       try {
         if (!navigator.mediaDevices?.getDisplayMedia) {
           throw new Error('Screen sharing requires a supported desktop browser.');
@@ -2445,7 +2637,12 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     });
 
     document.getElementById('toggle-rec-btn')?.addEventListener('click', () => {
-      if (isHost) {
+      if (!canRecord()) {
+        permModalType = 'recording';
+        draw();
+        return;
+      }
+      if (isPrivileged()) {
         recMenuOpen = !recMenuOpen;
         draw();
       } else {

@@ -315,6 +315,47 @@ export class SignalingHub {
         },
         client.id
       );
+      return;
+    }
+
+    if (type === 'permission_request' && typeof msg.permission === 'string') {
+      this.broadcastToMeeting(
+        client.meetingId,
+        {
+          type: 'permission_request',
+          fromParticipantId: client.participantId,
+          fromDisplayName: client.displayName,
+          permission: msg.permission,
+        },
+        client.id
+      );
+      return;
+    }
+
+    if (type === 'permission_response' || type === 'room_permissions') {
+      const pRow = this.db.prepare('SELECT role FROM participants WHERE id = ? AND meeting_id = ?').get(client.participantId, client.meetingId) as { role?: string } | undefined;
+      const mRow = this.db.prepare('SELECT host_id FROM meetings WHERE id = ?').get(client.meetingId) as { host_id?: string } | undefined;
+      const pUser = this.db.prepare('SELECT user_id FROM participants WHERE id = ?').get(client.participantId) as { user_id?: string } | undefined;
+      const isPrivileged = pRow?.role === 'host' || pRow?.role === 'cohost' || (mRow?.host_id && mRow.host_id === pUser?.user_id);
+      if (!isPrivileged) return;
+
+      if (type === 'permission_response' && typeof msg.targetParticipantId === 'string') {
+        this.broadcastToMeeting(client.meetingId, {
+          type: 'permission_response',
+          targetParticipantId: msg.targetParticipantId,
+          permission: String(msg.permission || ''),
+          granted: Boolean(msg.granted),
+          byDisplayName: client.displayName,
+        });
+      } else if (type === 'room_permissions') {
+        this.broadcastToMeeting(client.meetingId, {
+          type: 'room_permissions',
+          allowParticipantShare: Boolean(msg.allowParticipantShare),
+          allowParticipantRecord: Boolean(msg.allowParticipantRecord),
+          allowParticipantWhiteboard: Boolean(msg.allowParticipantWhiteboard),
+          byDisplayName: client.displayName,
+        });
+      }
     }
   }
 

@@ -69,17 +69,21 @@ export async function handleSuiteRoutes(
   if (path === '/api/chat/direct' && method === 'POST') {
     const session = requireAuth(db, req);
     const body = await readJsonBody(req);
-    const targetUserId = requireString(body.targetUserId, 'targetUserId', { min: 3, max: 120 });
-    if (targetUserId === session.user_id) {
+    const emailRaw = optionalString(body.email, 'email', 160);
+    let target: { id: string; name: string; role: string; avatar_color: string } | undefined;
+
+    if (emailRaw) {
+      const normalizedEmail = requireEmail(emailRaw, 'email');
+      target = db.prepare('SELECT id, name, role, avatar_color FROM users WHERE lower(email) = lower(?) AND is_active = 1').get(normalizedEmail) as typeof target;
+    } else {
+      const targetUserId = requireString(body.targetUserId, 'targetUserId', { min: 3, max: 120 });
+      target = db.prepare('SELECT id, name, role, avatar_color FROM users WHERE id = ? AND is_active = 1').get(targetUserId) as typeof target;
+    }
+
+    if (!target) throw new HttpError(404, 'USER_NOT_FOUND', 'User not found with that email or ID.');
+    if (target.id === session.user_id) {
       throw new HttpError(400, 'INVALID_TARGET', 'Cannot create a direct chat with yourself.');
     }
-    const target = db.prepare('SELECT id, name, role, avatar_color FROM users WHERE id = ? AND is_active = 1').get(targetUserId) as {
-      id: string;
-      name: string;
-      role: string;
-      avatar_color: string;
-    } | undefined;
-    if (!target) throw new HttpError(404, 'USER_NOT_FOUND', 'Contact not found.');
 
     const pairKey = [session.user_id, target.id].sort().join(':');
     let channel = db.prepare(`

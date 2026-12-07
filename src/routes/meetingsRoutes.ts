@@ -593,12 +593,19 @@ export async function handleMeetingsRoutes(
     const participantId = decodeURIComponent(participantActionMatch[2]);
     const meeting = db.prepare('SELECT * FROM meetings WHERE id = ?').get(meetingId) as Record<string, unknown> | undefined;
     if (!meeting) throw new HttpError(404, 'MEETING_NOT_FOUND', 'Meeting not found.');
-    if (meeting.host_id !== session.user_id && session.user.role !== 'admin') {
-      throw new HttpError(403, 'FORBIDDEN', 'Host permissions required.');
+    const callerParticipant = db.prepare(
+      `SELECT role FROM participants WHERE meeting_id = ? AND user_id = ? AND status != 'removed' ORDER BY joined_at DESC LIMIT 1`
+    ).get(meetingId, session.user_id) as { role?: string } | undefined;
+    const isCallerPrivileged = meeting.host_id === session.user_id
+      || session.user.role === 'admin'
+      || callerParticipant?.role === 'host'
+      || callerParticipant?.role === 'cohost';
+    if (!isCallerPrivileged) {
+      throw new HttpError(403, 'FORBIDDEN', 'Host or Co-Host permissions required.');
     }
 
     const body = await readJsonBody(req);
-    const action = requireEnum(body.action, 'action', ['admit', 'mute', 'remove'] as const);
+    const action = requireEnum(body.action, 'action', ['admit', 'mute', 'remove', 'make_cohost', 'revoke_cohost'] as const);
 
     if (action === 'admit') {
       db.prepare(`UPDATE participants SET status = 'admitted' WHERE id = ? AND meeting_id = ?`).run(participantId, meetingId);
@@ -615,6 +622,10 @@ export async function handleMeetingsRoutes(
       }
     } else if (action === 'mute') {
       db.prepare(`UPDATE participants SET status = 'muted', audio_enabled = 0 WHERE id = ? AND meeting_id = ?`).run(participantId, meetingId);
+    } else if (action === 'make_cohost') {
+      db.prepare(`UPDATE participants SET role = 'cohost' WHERE id = ? AND meeting_id = ? AND role != 'host'`).run(participantId, meetingId);
+    } else if (action === 'revoke_cohost') {
+      db.prepare(`UPDATE participants SET role = 'learner' WHERE id = ? AND meeting_id = ? AND role = 'cohost'`).run(participantId, meetingId);
     } else if (action === 'remove') {
       db.prepare(`UPDATE participants SET status = 'removed', left_at = ? WHERE id = ? AND meeting_id = ?`).run(
         new Date().toISOString(),

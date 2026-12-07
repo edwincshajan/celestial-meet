@@ -13,6 +13,7 @@ export async function renderChatPage(container, ctx) {
   let activeId = channels[0]?.id || null;
   let messages = [];
   let channelFilter = '';
+  let contactFilter = '';
   let listTab = 'all'; // 'all' | 'direct' | 'groups'
   let msgSearchOpen = false;
   let msgSearchQuery = '';
@@ -326,7 +327,10 @@ export async function renderChatPage(container, ctx) {
     if (!listEl) return;
     const visibleChats = getFilteredChats();
     listEl.innerHTML = visibleChats.length === 0
-      ? `<div style="padding:22px 14px;text-align:center;font-size:12.5px;color:#8E97AB;">No chats found. Click the compose icon above to start one.</div>`
+      ? `<div style="padding:24px 14px;text-align:center;font-size:12.5px;color:#8E97AB;display:flex;flex-direction:column;gap:10px;align-items:center;">
+          <span>No matching chats yet.</span>
+          <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="tg-empty-new-chat">+ Start New Chat</button>
+        </div>`
       : visibleChats.map((c) => {
         const isDm = Boolean(c.is_direct || c.dm_pair_key);
         const avBg = isDm ? (c.peer_avatar_color || '#155EEF') : '#155EEF';
@@ -354,6 +358,10 @@ export async function renderChatPage(container, ctx) {
     listEl.querySelectorAll('[data-ch]').forEach((b) => {
       b.addEventListener('click', () => selectChannel(b.getAttribute('data-ch'), true));
     });
+    document.getElementById('tg-empty-new-chat')?.addEventListener('click', () => {
+      newChatOpen = true;
+      draw();
+    });
   }
 
   function draw() {
@@ -369,7 +377,9 @@ export async function renderChatPage(container, ctx) {
                 <button type="button" class="tg-icon-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>
                 <strong style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.01em;">Chats</strong>
               </div>
-              <button type="button" class="tg-icon-btn ${newChatOpen ? 'active' : ''}" id="tg-new-chat-btn" title="New Message or Group" aria-label="New Message or Group">✎</button>
+              <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:6px 12px;font-size:12px;" id="tg-new-chat-btn" aria-label="Start New Chat">
+                ${newChatOpen ? '✕ Close' : '+ New Chat'}
+              </button>
             </div>
             <input id="chat-filter-inp" class="tg-search-input" placeholder="Search chats or people…" value="${esc(channelFilter)}" aria-label="Search chats" />
           </div>
@@ -377,23 +387,30 @@ export async function renderChatPage(container, ctx) {
           ${newChatOpen ? `
             <div class="tg-new-chat-drawer" id="tg-new-chat-drawer">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:12px;color:#fff;letter-spacing:0.03em;text-transform:uppercase;">New Direct Message</strong>
+                <strong style="font-size:12px;color:#fff;letter-spacing:0.03em;text-transform:uppercase;">Start New Chat</strong>
                 <button type="button" class="tg-icon-btn sm" id="tg-close-new-chat" aria-label="Close">✕</button>
               </div>
+              <input id="tg-contact-search-inp" class="tg-dark-input" style="width:100%;margin-bottom:8px;" placeholder="Filter people by name or email…" value="${esc(contactFilter)}" />
               <div class="tg-contacts-list">
-                ${contacts.map((ct) => `
+                ${contacts
+                  .filter((ct) => !contactFilter.trim() || `${ct.name} ${ct.email} ${ct.role}`.toLowerCase().includes(contactFilter.trim().toLowerCase()))
+                  .map((ct) => `
                   <button type="button" class="tg-contact-row" data-dm-user="${esc(ct.id)}">
                     <span class="tg-avatar sm" style="background:${esc(ct.avatar_color || '#155EEF')};">${esc(initials(ct.name))}</span>
                     <span style="min-width:0;text-align:left;">
                       <strong style="display:block;font-size:12.5px;color:#fff;">${esc(ct.name)}</strong>
-                      <span style="font-size:11px;color:#8E97AB;">${esc(ct.role)} · ${esc(ct.department)}</span>
+                      <span style="font-size:11px;color:#8E97AB;">${esc(ct.role)} · ${esc(ct.email)}</span>
                     </span>
                   </button>
                 `).join('')}
               </div>
-              <form id="new-ch-form" style="margin-top:10px;padding-top:10px;border-top:1px solid #232738;display:flex;gap:6px;">
-                <input id="new-ch-name" class="tg-dark-input" placeholder="Or new group name…" required />
-                <button type="submit" class="btn btn-primary btn-sm">Create</button>
+              <form id="new-dm-email-form" style="margin-top:10px;padding-top:10px;border-top:1px solid #232738;display:flex;gap:6px;">
+                <input id="new-dm-email-inp" type="email" class="tg-dark-input" placeholder="Or message by user email…" required />
+                <button type="submit" class="btn btn-primary btn-sm" style="padding:6px 12px;">Chat</button>
+              </form>
+              <form id="new-ch-form" style="margin-top:8px;display:flex;gap:6px;">
+                <input id="new-ch-name" class="tg-dark-input" placeholder="Or new group chat name…" required />
+                <button type="submit" class="btn btn-secondary btn-sm" style="padding:6px 12px;">Group</button>
               </form>
             </div>
           ` : ''}
@@ -576,6 +593,33 @@ export async function renderChatPage(container, ctx) {
           fresh.focus();
         }
       });
+    });
+
+    document.getElementById('new-dm-email-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById('new-dm-email-inp');
+      const email = emailInput?.value.trim();
+      if (!email) return;
+      try {
+        const res = await apiFetch('/api/chat/direct', { method: 'POST', json: { email } });
+        newChatOpen = false;
+        contactFilter = '';
+        const listRes = await apiFetch('/api/chat/channels');
+        channels = listRes.channels || [];
+        contacts = listRes.contacts || [];
+        await selectChannel(res.channel.id, true);
+      } catch (err) { showToast(err.message, 'error'); }
+    });
+
+    document.getElementById('tg-contact-search-inp')?.addEventListener('input', (e) => {
+      contactFilter = e.target.value;
+      const pos = e.target.selectionStart;
+      draw();
+      const restored = document.getElementById('tg-contact-search-inp');
+      if (restored) {
+        restored.focus();
+        if (pos !== null) restored.setSelectionRange(pos, pos);
+      }
     });
 
     document.getElementById('new-ch-form')?.addEventListener('submit', async (e) => {
