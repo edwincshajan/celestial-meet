@@ -30,7 +30,6 @@ export async function renderDashboardPage(container, ctx) {
   const greetingName = getGreetingName(user.name);
   const initials = (user.name || 'U').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const liveCount = data.liveMeetings.filter((m) => m.status === 'live').length;
-  const spotlight = data.liveMeetings[0] || null;
   const roleLabel = user.role ? user.role[0].toUpperCase() + user.role.slice(1) : 'Member';
   const todayLabel = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
 
@@ -105,7 +104,10 @@ export async function renderDashboardPage(container, ctx) {
             ${esc(initials)}
           </button>
           <div class="cm-home-greet">
-            <h1>${esc(getGreeting())}, ${esc(greetingName)}</h1>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h1>${esc(getGreeting())}, ${esc(greetingName)}</h1>
+              ${liveCount > 0 ? `<span class="badge badge-red" style="font-size:10.5px;"><span class="pulse-dot"></span> ${liveCount} LIVE</span>` : ''}
+            </div>
             <p>${esc(roleLabel)}${user.department ? ` · ${esc(user.department)}` : ''} · ${esc(todayLabel)}</p>
           </div>
         </div>
@@ -123,89 +125,7 @@ export async function renderDashboardPage(container, ctx) {
         </div>
       </header>
 
-      <section class="cm-home-hero" aria-label="Workspace Command Overview">
-        <div class="cm-home-hero-left">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <span class="badge ${liveCount > 0 ? 'badge-red' : 'badge-blue'}" style="font-size:10.5px;">
-                ${liveCount > 0 ? `<span class="pulse-dot"></span> ${liveCount} LIVE NOW` : 'WORKSPACE READY'}
-              </span>
-              <span style="font-size:11.5px;font-weight:600;color:#86EFAC;">Auto-Attendance Active</span>
-            </div>
-            <h2 style="margin:0;font-size:20px;font-weight:700;letter-spacing:-0.02em;color:#FFFFFF;">
-              Your Connected Academic Hub
-            </h2>
-            <p style="margin:4px 0 0;font-size:13px;color:#AEB6C4;">
-              Launch Zoom-style rooms, track live attendance, review exams, and read protected notes from one command bar.
-            </p>
-          </div>
-
-          <div class="cm-home-kpis">
-            <button type="button" class="cm-home-kpi" data-goto="/app/meetings">
-              <span class="cm-home-kpi-val">${data.liveMeetings.length}</span>
-              <span class="cm-home-kpi-lbl">Active Rooms</span>
-            </button>
-            <button type="button" class="cm-home-kpi" data-goto="/app/calendar">
-              <span class="cm-home-kpi-val">${data.upcomingEvents.length}</span>
-              <span class="cm-home-kpi-lbl">Scheduled</span>
-            </button>
-            <button type="button" class="cm-home-kpi" data-goto="/app/exams">
-              <span class="cm-home-kpi-val">${data.publishedExams.length}</span>
-              <span class="cm-home-kpi-lbl">Open Exams</span>
-            </button>
-            <button type="button" class="cm-home-kpi" data-goto="/app/library">
-              <span class="cm-home-kpi-val">${data.bookmarks.length}</span>
-              <span class="cm-home-kpi-lbl">Saved Notes</span>
-            </button>
-          </div>
-
-          <div class="cm-home-quick-actions">
-            ${isStaff
-              ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hero-dash-new-mtg">${renderIcon('meetings', 14)} Schedule Meeting</button>`
-              : `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" data-goto="/app/meetings">${renderIcon('meetings', 14)} Open Meetings</button>`}
-            <button type="button" class="btn btn-ghost btn-sm cm-pill-btn" style="color:#E5E9F0;border:1px solid rgba(255,255,255,0.16);" data-goto="/app/attendance">${renderIcon('attendance', 14)} Attendance</button>
-            <button type="button" class="btn btn-ghost btn-sm cm-pill-btn" style="color:#E5E9F0;border:1px solid rgba(255,255,255,0.16);" data-goto="/app/chat">${renderIcon('chat', 14)} Team Chat</button>
-            <button type="button" class="btn btn-ghost btn-sm cm-pill-btn" style="color:#E5E9F0;border:1px solid rgba(255,255,255,0.16);" data-goto="/app/calendar">${renderIcon('calendar', 14)} Calendar</button>
-          </div>
-        </div>
-
-        <div class="cm-home-spotlight">
-          ${spotlight ? `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <span class="badge ${spotlight.status === 'live' ? 'badge-red' : 'badge-blue'}" style="font-size:10.5px;">
-                ${spotlight.status === 'live' ? '<span class="pulse-dot"></span> FEATURED LIVE' : 'NEXT UP'}
-              </span>
-              <span style="font-family:var(--cm-mono);font-size:11px;color:#AEB6C4;background:#0B0B0F;padding:3px 8px;border-radius:6px;border:1px solid #262A3A;">
-                ${esc(spotlight.room_code)}
-              </span>
-            </div>
-            <div>
-              <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9CA4B5;">Spotlight Session</div>
-              <div style="font-size:16px;font-weight:700;color:#FFFFFF;margin-top:3px;line-height:1.3;">${esc(spotlight.title)}</div>
-              <div style="font-size:12.5px;color:#AEB6C4;margin-top:6px;">
-                Host: ${esc(spotlight.host_name)} · ${spotlight.active_participants ?? 0} inside room${spotlight.waiting_room_enabled ? ' · Waiting Room' : ''}
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="flex:1;" data-join-meeting="${esc(spotlight.id)}">
-                ${spotlight.status === 'live' ? 'Join Live Room' : 'Enter Room'}
-              </button>
-              <button type="button" class="btn btn-ghost btn-sm cm-pill-btn" style="color:#D2D6E0;border:1px solid rgba(255,255,255,0.14);" data-goto="/app/meetings">
-                All Rooms
-              </button>
-            </div>
-          ` : `
-            <div>
-              <span class="badge badge-blue" style="font-size:10.5px;">NO ACTIVE SESSIONS</span>
-              <div style="font-size:16px;font-weight:700;color:#FFFFFF;margin-top:10px;">Quiet Workspace</div>
-              <div style="font-size:12.5px;color:#AEB6C4;margin-top:4px;">Start a new Zoom-style room or review upcoming calendar items anytime.</div>
-            </div>
-            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" data-goto="/app/meetings">Open Meetings Studio</button>
-          `}
-        </div>
-      </section>
-
-      <div class="cm-search-row">
+      <div class="cm-search-row" style="margin-bottom:12px;">
         <div class="cm-search-pill">
           <span class="cm-search-pill-icon">${renderIcon('search', 18)}</span>
           <input id="dash-search-input" class="cm-pill-input" placeholder="Search classes, exams, notes, or tools…" value="${esc(searchQuery)}" aria-label="Search workspace" />
@@ -213,7 +133,7 @@ export async function renderDashboardPage(container, ctx) {
         </div>
       </div>
 
-      <div class="cm-chip-rail cm-chip-wrap" role="tablist" aria-label="Workspace filter">
+      <div class="cm-chip-rail cm-chip-wrap cm-home-chips" role="tablist" aria-label="Workspace filter">
         ${[
           { id: 'all', label: 'All' },
           { id: 'meetings', label: `Meetings (${data.liveMeetings.length})` },
@@ -237,7 +157,7 @@ export async function renderDashboardPage(container, ctx) {
             <h2>Quick Launchers</h2>
             <button type="button" class="cm-see-all" data-goto="/app/meetings">Meetings Studio →</button>
           </div>
-          <div class="cm-visual-grid-2">
+          <div class="cm-home-launchers">
             ${quickSpaces.map((card) => `
               <button type="button" class="cm-visual-card" data-space-action="${esc(card.action)}">
                 <div class="cm-visual-cover ${card.tone}">
@@ -425,7 +345,6 @@ export async function renderDashboardPage(container, ctx) {
     });
     document.getElementById('dash-avatar-profile')?.addEventListener('click', () => navigate('/app/profile'));
     document.getElementById('dash-new-meeting')?.addEventListener('click', () => navigate('/app/meetings?create=1'));
-    document.getElementById('hero-dash-new-mtg')?.addEventListener('click', () => navigate('/app/meetings?create=1'));
     document.getElementById('dash-exam-btn')?.addEventListener('click', () => navigate('/app/exams'));
     document.getElementById('dash-admin-diag')?.addEventListener('click', () => navigate('/app/admin'));
     document.getElementById('dash-share-btn')?.addEventListener('click', openMobileInstallModal);
