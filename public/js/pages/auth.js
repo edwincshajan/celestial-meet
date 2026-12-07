@@ -23,11 +23,15 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     document.getElementById('oauth-setup-modal')?.remove();
     const isGoogle = providerName === 'Google';
     const isAdminUser = activeUser?.role === 'admin';
+    const originUrl = window.location.origin;
+    const consoleUrl = isGoogle
+      ? 'https://console.cloud.google.com/apis/credentials'
+      : 'https://developer.apple.com/account/resources/identifiers/list/serviceId';
     const backdrop = document.createElement('div');
     backdrop.id = 'oauth-setup-modal';
     backdrop.className = 'modal-backdrop';
     backdrop.innerHTML = `
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="oauth-setup-title">
+      <div class="modal-card" style="max-width:600px;" role="dialog" aria-modal="true" aria-labelledby="oauth-setup-title">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <div>
             <span class="badge badge-blue">Connect ${esc(providerName)} OAuth</span>
@@ -36,29 +40,40 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
           <button type="button" class="btn btn-ghost btn-sm" id="close-oauth-modal" aria-label="Close">✕</button>
         </div>
         <p style="margin:0 0 12px;font-size:14px;color:var(--cm-text-muted);line-height:1.5;">
-          ${esc(providerName)} OAuth 2.0 / OIDC endpoints are built in. To enable live ${esc(providerName)} sign-in, connect your developer credentials in <strong>Admin Console → Connect Google &amp; Apple Sign-In</strong> (or in <code>.env</code>).
+          ${isGoogle
+            ? 'Google OAuth 2.0 is free and ready to connect. Create a free Web OAuth Client ID in Google Cloud Console and save your Client ID & Secret in Admin Console or Render Environment.'
+            : 'Sign in with Apple backend endpoints are ready. Note: Apple requires a paid Apple Developer Program account ($99/yr) to create a Services ID &amp; .p8 signing key.'}
         </p>
         <div class="card-soft-blue" style="margin-bottom:12px;font-size:13px;">
-          <strong>${isGoogle ? 'Google Cloud Console Steps:' : 'Apple Developer Portal Steps:'}</strong>
+          <strong>${isGoogle ? 'Quick Google OAuth Steps (Free):' : 'Apple Developer Portal Steps:'}</strong>
           <ol style="margin:6px 0 0;padding-left:18px;line-height:1.55;">
             ${isGoogle
-              ? `<li>Open <strong>Google Cloud Console → APIs &amp; Services → Credentials</strong> and create an <strong>OAuth 2.0 Client ID (Web application)</strong>.</li>
-                 <li>Add the Callback URL below to <strong>Authorized redirect URIs</strong>.</li>
-                 <li>Paste <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in the Admin SSO Connector.</li>`
-              : `<li>In <strong>Apple Developer → Certificates, Identifiers &amp; Profiles</strong>, create a <strong>Services ID</strong> and enable <strong>Sign in with Apple</strong>.</li>
-                 <li>Register your domain and add the Callback URL below under <strong>Return URLs</strong>.</li>
-                 <li>Create an Apple Auth Key (<code>.p8</code>) and paste Team ID, Key ID, Services ID, and Key in the Admin SSO Connector.</li>`}
+              ? `<li>Open <a href="${consoleUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--cm-blue);font-weight:600;">Google Cloud Console → Credentials ↗</a> and click <strong>Create Credentials → OAuth client ID (Web application)</strong>.</li>
+                 <li>Add the <strong>Authorized JavaScript Origin</strong> &amp; <strong>Redirect URI</strong> below.</li>
+                 <li>Save <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in Admin Console (or Render Environment Variables).</li>`
+              : `<li>Open <a href="${consoleUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--cm-blue);font-weight:600;">Apple Developer → Services IDs ↗</a>, create a Services ID, and enable <strong>Sign in with Apple</strong>.</li>
+                 <li>Add your domain and the <strong>Return URL</strong> below.</li>
+                 <li>Generate a <code>.p8</code> Key and save Services ID, Team ID, Key ID, and Key in Admin Console (or Render Env).</li>`}
           </ol>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);margin-bottom:16px;padding:8px 10px;background:#FAFBFD;border:1px solid var(--cm-border);border-radius:8px;">
-          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;"><strong>Callback URL:</strong> <code style="word-break:break-all;">${esc(info.redirectUri)}</code></div>
-          <button type="button" class="btn btn-secondary btn-sm" id="copy-oauth-cb">Copy Callback URL</button>
+        <div style="display:grid;gap:8px;margin-bottom:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);padding:8px 10px;background:#FAFBFD;border:1px solid var(--cm-border);border-radius:8px;">
+            <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;"><strong>Origin / Domain:</strong> <code style="word-break:break-all;">${esc(originUrl)}</code></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-oauth-origin">Copy Origin</button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);padding:8px 10px;background:#FAFBFD;border:1px solid var(--cm-border);border-radius:8px;">
+            <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;"><strong>Callback / Return URL:</strong> <code style="word-break:break-all;">${esc(info.redirectUri)}</code></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-oauth-cb">Copy Callback</button>
+          </div>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="ok-oauth-modal">Use Email / Demo Login</button>
-          <button type="button" class="btn btn-primary btn-sm" id="open-admin-oauth-setup">
-            ${isAdminUser ? 'Open Admin SSO Connector →' : 'Sign In as Admin to Connect →'}
-          </button>
+          <a href="${consoleUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open ${isGoogle ? 'Google Console ↗' : 'Apple Developer ↗'}</a>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost btn-sm" id="ok-oauth-modal">Use Email / Demo</button>
+            <button type="button" class="btn btn-primary btn-sm" id="open-admin-oauth-setup">
+              ${isAdminUser ? 'Open Admin SSO Connector →' : 'Sign In as Admin to Connect →'}
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -71,6 +86,14 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     document.addEventListener('keydown', onEsc);
     backdrop.querySelector('#close-oauth-modal').addEventListener('click', close);
     backdrop.querySelector('#ok-oauth-modal').addEventListener('click', close);
+    backdrop.querySelector('#copy-oauth-origin').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(originUrl);
+        showToast('Origin URL copied!');
+      } catch {
+        showToast(originUrl);
+      }
+    });
     backdrop.querySelector('#copy-oauth-cb').addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(info.redirectUri);
