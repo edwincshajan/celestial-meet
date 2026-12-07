@@ -461,6 +461,12 @@ export async function renderGuestInvitePage(root, ctx, token) {
                 <input id="guest-display-name" class="input" type="text" required minlength="2" maxlength="80" placeholder="Enter your name" />
               </div>
             `}
+            ${m.passcode_required ? `
+              <div class="field">
+                <label for="guest-passcode">Meeting Passcode</label>
+                <input id="guest-passcode" class="input" type="text" required placeholder="Enter meeting passcode" />
+              </div>
+            ` : ''}
             <div id="guest-join-err" style="display:none;color:var(--cm-red);font-size:13px;font-weight:600;"></div>
             <button type="submit" class="btn btn-primary btn-lg">Join Meeting Room</button>
           </form>
@@ -477,9 +483,10 @@ export async function renderGuestInvitePage(root, ctx, token) {
       errEl.style.display = 'none';
       try {
         const displayName = user ? user.name : document.getElementById('guest-display-name').value;
+        const passcode = document.getElementById('guest-passcode')?.value?.trim() || undefined;
         const joined = await apiFetch('/api/meetings/join-by-invite', {
           method: 'POST',
-          json: { token, displayName },
+          json: { token, displayName, passcode },
         });
         sessionStorage.setItem(`cm_ticket_${joined.meetingId}`, JSON.stringify(joined));
         navigate(`/room/${encodeURIComponent(joined.meetingId)}`);

@@ -51,10 +51,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   const isPrivileged = () => isHost || isCohost();
 
   const roomPerms = {
-    allowParticipantShare: false,
-    allowParticipantRecord: false,
-    allowParticipantWhiteboard: false,
+    allowParticipantShare: Boolean(meeting.allow_participant_share),
+    allowParticipantRecord: Boolean(meeting.allow_participant_record),
+    allowParticipantWhiteboard: Boolean(meeting.allow_participant_whiteboard),
   };
+  let shieldInfoOpen = false;
   const myGrantedPerms = {
     screen_share: false,
     recording: false,
@@ -1612,7 +1613,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   }
 
   function draw() {
-    const waitingState = !isHost && (meeting.status === 'waiting' || ticketObj.status === 'waiting');
+    const waitingState = !isPrivileged() && ((meeting.status === 'waiting' && !meeting.allow_join_before_host) || ticketObj.status === 'waiting');
     const remoteSharer = participants.find((p) => p.id !== ticketObj.participantId && p.screen_sharing);
     const hasScreenShare = Boolean(screenSharing && screenStream) || Boolean(remoteSharer);
     const hasShareContent = showWhiteboard || hasScreenShare;
@@ -1640,8 +1641,8 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     container.innerHTML = `
       <div class="zoom-shell ${zoomSettings.showTileNames ? '' : 'hide-tile-names'} ${zoomSettings.reduceMotion ? 'zoom-reduced-motion' : ''}">
         <header class="zoom-topbar">
-          <div class="zoom-topbar-left">
-            <span title="Encrypted Transport &amp; Signed Session" style="display:inline-flex;align-items:center;">${ZOOM_ICONS.shield}</span>
+          <div class="zoom-topbar-left" style="position:relative;">
+            <button type="button" class="btn btn-ghost btn-sm" id="zoom-shield-btn" title="Zoom Meeting Info &amp; Security" style="padding:3px 6px;display:inline-flex;align-items:center;" aria-label="Meeting Info">${ZOOM_ICONS.shield}</button>
             <span class="badge ${meeting.status === 'live' ? 'badge-red' : 'badge-blue'}">
               ${meeting.status === 'live' ? '<span class="pulse-dot"></span> LIVE' : esc(meeting.status.toUpperCase())}
             </span>
@@ -1652,6 +1653,21 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               <span class="badge badge-red">
                 <span class="pulse-dot"></span> ${isRecorderPaused ? 'PAUSED' : 'REC'}
               </span>
+            ` : ''}
+            ${shieldInfoOpen ? `
+              <div id="zoom-info-popover" style="position:absolute;top:40px;left:0;z-index:80;width:320px;background:#141620;border:1px solid #2A2E3F;border-radius:14px;padding:14px;box-shadow:0 18px 40px rgba(0,0,0,0.45);color:#fff;font-size:12.5px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                  <strong style="font-size:14px;">${esc(meeting.title)}</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" style="color:#9CA4B5;padding:2px 6px;" id="close-shield-info">✕</button>
+                </div>
+                <div style="display:grid;gap:6px;color:#CFD5E2;margin-bottom:10px;">
+                  <div><strong>Meeting ID:</strong> <code>${esc(meeting.room_code)}</code></div>
+                  <div><strong>Host:</strong> ${esc(meeting.host_name)}</div>
+                  ${meeting.passcode ? `<div><strong>Passcode:</strong> <code>${esc(meeting.passcode)}</code></div>` : ''}
+                  <div><strong>Audio:</strong> ${esc(String(meeting.audio_mode || 'both').toUpperCase())} · <strong>Auto-Attendance:</strong> <span style="color:#4ADE80;">Active</span></div>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" style="width:100%;" id="shield-copy-link">Copy Join Link</button>
+              </div>
             ` : ''}
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -2120,6 +2136,15 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     renderVideoGrid();
     renderChatFeed();
 
+    document.getElementById('zoom-shield-btn')?.addEventListener('click', () => { shieldInfoOpen = !shieldInfoOpen; draw(); });
+    document.getElementById('close-shield-info')?.addEventListener('click', () => { shieldInfoOpen = false; draw(); });
+    document.getElementById('shield-copy-link')?.addEventListener('click', () => {
+      const link = latestInviteUrl || `${window.location.origin}/app/room/${encodeURIComponent(meeting.id)}`;
+      navigator.clipboard?.writeText(link);
+      showToast('Meeting join link copied!');
+      shieldInfoOpen = false;
+      draw();
+    });
     document.getElementById('zoom-copy-code')?.addEventListener('click', () => {
       navigator.clipboard?.writeText(meeting.room_code);
       showToast(`Room code ${meeting.room_code} copied.`);
@@ -2310,9 +2335,17 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       draw();
     });
 
-    const broadcastRoomPerms = () => {
+    const broadcastRoomPerms = async () => {
       if (ws.readyState === WebSocket.OPEN && isPrivileged()) {
         ws.send(JSON.stringify({ type: 'room_permissions', ...roomPerms }));
+      }
+      if (isPrivileged()) {
+        try {
+          await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/settings`, {
+            method: 'PATCH',
+            json: roomPerms,
+          });
+        } catch { /* fallback to WS state */ }
       }
     };
     document.getElementById('perm-share-toggle')?.addEventListener('change', (e) => {
@@ -2568,7 +2601,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       });
     }
 
-    document.getElementById('enable-av-btn')?.addEventListener('click', () => requestMedia(!zoomSettings.muteOnJoin, true));
+    document.getElementById('enable-av-btn')?.addEventListener('click', () => {
+      const wantAudio = isPrivileged() ? !zoomSettings.muteOnJoin : (meeting.mute_upon_entry ? false : !zoomSettings.muteOnJoin);
+      const wantVideo = isPrivileged() ? Boolean(meeting.host_video_on ?? 1) : Boolean(meeting.participant_video_on ?? 1);
+      requestMedia(wantAudio, wantVideo);
+    });
     document.getElementById('listen-only-btn')?.addEventListener('click', () => { avPromptDismissed = true; unlockRemoteAudioPlayback(); });
     document.getElementById('unblock-audio-btn')?.addEventListener('click', unlockRemoteAudioPlayback);
 

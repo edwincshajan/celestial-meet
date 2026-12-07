@@ -137,6 +137,18 @@ export async function handleMeetingsRoutes(
     const startImmediately = optionalBool(body.startImmediately, false);
     const scheduledStart = body.scheduledStart ? String(body.scheduledStart) : null;
     const scheduledEnd = body.scheduledEnd ? String(body.scheduledEnd) : null;
+    const requirePasscode = optionalBool(body.requirePasscode, false);
+    const customPasscode = optionalString(body.passcode, 'passcode', 24);
+    const passcode = customPasscode || (requirePasscode ? String(crypto.randomInt(100000, 999999)) : '');
+    const hostVideoOn = optionalBool(body.hostVideoOn, true) ? 1 : 0;
+    const participantVideoOn = optionalBool(body.participantVideoOn, true) ? 1 : 0;
+    const audioMode = body.audioMode ? requireEnum(body.audioMode, 'audioMode', ['computer', 'phone', 'both'] as const) : 'both';
+    const allowJoinBeforeHost = optionalBool(body.allowJoinBeforeHost, false) ? 1 : 0;
+    const muteUponEntry = optionalBool(body.muteUponEntry, true) ? 1 : 0;
+    const autoRecordMode = body.autoRecordMode ? requireEnum(body.autoRecordMode, 'autoRecordMode', ['none', 'local', 'cloud'] as const) : 'none';
+    const allowParticipantShare = optionalBool(body.allowParticipantShare, false) ? 1 : 0;
+    const allowParticipantRecord = optionalBool(body.allowParticipantRecord, false) ? 1 : 0;
+    const allowParticipantWhiteboard = optionalBool(body.allowParticipantWhiteboard, false) ? 1 : 0;
 
     const meetingId = newId('mtg');
     const roomCode = generateRoomCode();
@@ -146,9 +158,19 @@ export async function handleMeetingsRoutes(
     let initialToken: string | null = null;
     withTransaction(db, () => {
       db.prepare(`
-        INSERT INTO meetings (id, room_code, title, description, host_id, status, waiting_room_enabled, allow_guests, recording_consent_required, scheduled_start, scheduled_end, started_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `).run(meetingId, roomCode, title, description, session.user_id, status, waitingRoomEnabled, allowGuests, recordingConsentRequired, scheduledStart, scheduledEnd, startedAt);
+        INSERT INTO meetings (
+          id, room_code, title, description, host_id, status, waiting_room_enabled, allow_guests, recording_consent_required,
+          passcode, host_video_on, participant_video_on, audio_mode, allow_join_before_host, mute_upon_entry, auto_record_mode,
+          allow_participant_share, allow_participant_record, allow_participant_whiteboard,
+          scheduled_start, scheduled_end, started_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        meetingId, roomCode, title, description, session.user_id, status, waitingRoomEnabled, allowGuests, recordingConsentRequired,
+        passcode, hostVideoOn, participantVideoOn, audioMode, allowJoinBeforeHost, muteUponEntry, autoRecordMode,
+        allowParticipantShare, allowParticipantRecord, allowParticipantWhiteboard,
+        scheduledStart, scheduledEnd, startedAt
+      );
 
       if (optionalBool(body.createInviteLink, true)) {
         initialToken = generateOpaqueToken(32);
@@ -193,7 +215,7 @@ export async function handleMeetingsRoutes(
     const invite = db.prepare(`
       SELECT i.id as invite_id, i.allow_guests as invite_allow_guests, i.max_uses, i.use_count, i.expires_at, i.revoked_at,
              m.id as meeting_id, m.room_code, m.title, m.description, m.status, m.waiting_room_enabled, m.allow_guests as meeting_allow_guests,
-             m.recording_consent_required, u.name as host_name
+             m.recording_consent_required, m.passcode, m.audio_mode, u.name as host_name
       FROM invite_tokens i
       JOIN meetings m ON m.id = i.meeting_id
       JOIN users u ON u.id = m.host_id
@@ -221,6 +243,8 @@ export async function handleMeetingsRoutes(
         description: invite.description,
         status: invite.status,
         waiting_room_enabled: Boolean(invite.waiting_room_enabled),
+        passcode_required: Boolean(String(invite.passcode || '').trim()),
+        audio_mode: invite.audio_mode || 'both',
         allow_guests: Boolean(invite.invite_allow_guests) && Boolean(invite.meeting_allow_guests),
         recording_consent_required: Boolean(invite.recording_consent_required),
         host_name: invite.host_name,
@@ -243,7 +267,7 @@ export async function handleMeetingsRoutes(
     const tokenHash = sha256Hex(rawToken);
     const result = withTransaction(db, () => {
       const invite = db.prepare(`
-        SELECT i.*, m.id as m_id, m.status as m_status, m.waiting_room_enabled, m.allow_guests as m_allow_guests, m.host_id
+        SELECT i.*, m.id as m_id, m.status as m_status, m.waiting_room_enabled, m.allow_guests as m_allow_guests, m.host_id, m.passcode
         FROM invite_tokens i
         JOIN meetings m ON m.id = i.meeting_id
         WHERE i.token_hash = ?
@@ -257,6 +281,13 @@ export async function handleMeetingsRoutes(
       }
       if (invite.m_status === 'ended') {
         throw new HttpError(409, 'MEETING_ENDED', 'This meeting has already ended.');
+      }
+
+      const requiredPass = String(invite.passcode || '').trim();
+      const suppliedPass = typeof body.passcode === 'string' ? body.passcode.trim() : '';
+      const isHostInvite = session && (session.user_id === invite.host_id || session.user.role === 'admin');
+      if (requiredPass && !isHostInvite && suppliedPass !== requiredPass) {
+        throw new HttpError(403, 'PASSCODE_REQUIRED', 'Meeting passcode is required or incorrect.');
       }
 
       const guestsAllowed = Boolean(invite.allow_guests) && Boolean(invite.m_allow_guests);
@@ -324,12 +355,18 @@ export async function handleMeetingsRoutes(
   const joinMatch = path.match(/^\/api\/meetings\/([^/]+)\/join$/);
   if (joinMatch && method === 'POST') {
     const session = requireAuth(db, req);
+    const body = await readJsonBody(req);
     const idOrCode = decodeURIComponent(joinMatch[1]);
     const meeting = db.prepare('SELECT * FROM meetings WHERE id = ? OR UPPER(room_code) = UPPER(?)').get(idOrCode, idOrCode) as Record<string, unknown> | undefined;
     if (!meeting) throw new HttpError(404, 'MEETING_NOT_FOUND', 'Meeting room not found.');
     if (meeting.status === 'ended') throw new HttpError(409, 'MEETING_ENDED', 'This meeting has ended.');
 
     const isHost = meeting.host_id === session.user_id || session.user.role === 'admin';
+    const requiredPass = String(meeting.passcode || '').trim();
+    const suppliedPass = typeof body.passcode === 'string' ? body.passcode.trim() : '';
+    if (requiredPass && !isHost && suppliedPass !== requiredPass) {
+      throw new HttpError(403, 'PASSCODE_REQUIRED', 'Meeting passcode is required or incorrect.');
+    }
     const role = meeting.host_id === session.user_id ? 'host' : session.user.role === 'admin' ? 'cohost' : 'learner';
     const status = isHost || !meeting.waiting_room_enabled ? 'admitted' : 'waiting';
 
@@ -645,6 +682,62 @@ export async function handleMeetingsRoutes(
 
     broadcastMeetingEvent?.(meetingId, { type: 'host_participant_action', participantId, action });
     sendJson(res, 200, { ok: true, action, participantId });
+    return true;
+  }
+
+  // Update Zoom-style meeting settings (host or co-host)
+  const settingsMatch = path.match(/^\/api\/meetings\/([^/]+)\/settings$/);
+  if (settingsMatch && method === 'PATCH') {
+    const session = requireAuth(db, req);
+    const meetingId = decodeURIComponent(settingsMatch[1]);
+    const meeting = db.prepare('SELECT * FROM meetings WHERE id = ?').get(meetingId) as Record<string, unknown> | undefined;
+    if (!meeting) throw new HttpError(404, 'MEETING_NOT_FOUND', 'Meeting not found.');
+
+    const callerPart = db.prepare(
+      `SELECT role FROM participants WHERE meeting_id = ? AND user_id = ? AND status != 'removed' ORDER BY joined_at DESC LIMIT 1`
+    ).get(meetingId, session.user_id) as { role?: string } | undefined;
+    const isPrivilegedCaller = meeting.host_id === session.user_id || session.user.role === 'admin' || callerPart?.role === 'host' || callerPart?.role === 'cohost';
+    if (!isPrivilegedCaller) {
+      throw new HttpError(403, 'FORBIDDEN', 'Host or Co-Host permissions required.');
+    }
+
+    const body = await readJsonBody(req);
+    const waitingRoomEnabled = body.waitingRoomEnabled !== undefined ? (optionalBool(body.waitingRoomEnabled, true) ? 1 : 0) : Number(meeting.waiting_room_enabled);
+    const allowGuests = body.allowGuests !== undefined ? (optionalBool(body.allowGuests, true) ? 1 : 0) : Number(meeting.allow_guests);
+    const passcode = body.passcode !== undefined ? (optionalString(body.passcode, 'passcode', 24) || '') : String(meeting.passcode || '');
+    const hostVideoOn = body.hostVideoOn !== undefined ? (optionalBool(body.hostVideoOn, true) ? 1 : 0) : Number(meeting.host_video_on ?? 1);
+    const participantVideoOn = body.participantVideoOn !== undefined ? (optionalBool(body.participantVideoOn, true) ? 1 : 0) : Number(meeting.participant_video_on ?? 1);
+    const audioMode = body.audioMode ? requireEnum(body.audioMode, 'audioMode', ['computer', 'phone', 'both'] as const) : String(meeting.audio_mode || 'both');
+    const allowJoinBeforeHost = body.allowJoinBeforeHost !== undefined ? (optionalBool(body.allowJoinBeforeHost, false) ? 1 : 0) : Number(meeting.allow_join_before_host ?? 0);
+    const muteUponEntry = body.muteUponEntry !== undefined ? (optionalBool(body.muteUponEntry, true) ? 1 : 0) : Number(meeting.mute_upon_entry ?? 1);
+    const autoRecordMode = body.autoRecordMode ? requireEnum(body.autoRecordMode, 'autoRecordMode', ['none', 'local', 'cloud'] as const) : String(meeting.auto_record_mode || 'none');
+    const allowParticipantShare = body.allowParticipantShare !== undefined ? (optionalBool(body.allowParticipantShare, false) ? 1 : 0) : Number(meeting.allow_participant_share ?? 0);
+    const allowParticipantRecord = body.allowParticipantRecord !== undefined ? (optionalBool(body.allowParticipantRecord, false) ? 1 : 0) : Number(meeting.allow_participant_record ?? 0);
+    const allowParticipantWhiteboard = body.allowParticipantWhiteboard !== undefined ? (optionalBool(body.allowParticipantWhiteboard, false) ? 1 : 0) : Number(meeting.allow_participant_whiteboard ?? 0);
+
+    db.prepare(`
+      UPDATE meetings
+      SET waiting_room_enabled = ?, allow_guests = ?, passcode = ?, host_video_on = ?, participant_video_on = ?,
+          audio_mode = ?, allow_join_before_host = ?, mute_upon_entry = ?, auto_record_mode = ?,
+          allow_participant_share = ?, allow_participant_record = ?, allow_participant_whiteboard = ?
+      WHERE id = ?
+    `).run(
+      waitingRoomEnabled, allowGuests, passcode, hostVideoOn, participantVideoOn,
+      audioMode, allowJoinBeforeHost, muteUponEntry, autoRecordMode,
+      allowParticipantShare, allowParticipantRecord, allowParticipantWhiteboard,
+      meetingId
+    );
+
+    broadcastMeetingEvent?.(meetingId, {
+      type: 'room_permissions',
+      allowParticipantShare: Boolean(allowParticipantShare),
+      allowParticipantRecord: Boolean(allowParticipantRecord),
+      allowParticipantWhiteboard: Boolean(allowParticipantWhiteboard),
+      byDisplayName: session.user.name,
+    });
+
+    const updated = db.prepare('SELECT * FROM meetings WHERE id = ?').get(meetingId);
+    sendJson(res, 200, { meeting: updated });
     return true;
   }
 
