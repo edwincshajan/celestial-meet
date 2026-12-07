@@ -292,9 +292,6 @@ export async function renderMeetingsPage(container, ctx) {
           ${isStaff
             ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-new-meeting">+ New</button>`
             : `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-join-tile-primary">Join</button>`}
-          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="mtg-mob-menu-btn" aria-label="All apps menu">
-            <span style="font-size:16px;line-height:1;">☰</span>
-          </button>
         </div>
       </header>
 
@@ -439,7 +436,6 @@ export async function renderMeetingsPage(container, ctx) {
     }, 15_000);
 
     document.getElementById('mtg-back-home')?.addEventListener('click', () => { stopClock(); navigate('/app'); });
-    document.getElementById('mtg-mob-menu-btn')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('cm-open-drawer')));
     document.getElementById('mtg-filters-toggle')?.addEventListener('click', () => {
       showQuickTools = !showQuickTools;
       draw();

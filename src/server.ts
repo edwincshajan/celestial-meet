@@ -143,7 +143,7 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
       <key>PayloadDescription</key>
       <string>Launches Celestial Meet full-screen from your iPhone or iPad Home Screen.</string>
       <key>PayloadDisplayName</key>
-      <string>Celestial Meet Web Clip</string>
+      <string>Celestial Meet</string>
       <key>PayloadIdentifier</key>
       <string>edu.celestialmeet.webclip</string>
       <key>PayloadType</key>
@@ -162,7 +162,7 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
   <key>PayloadDescription</key>
   <string>Install Celestial Meet shortcut icon on your iPhone or iPad Home Screen.</string>
   <key>PayloadDisplayName</key>
-  <string>Celestial Meet App</string>
+  <string>Celestial Meet</string>
   <key>PayloadIdentifier</key>
   <string>edu.celestialmeet.profile</string>
   <key>PayloadOrganization</key>
@@ -232,7 +232,7 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
         ? `${req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http'}://${req.headers.host}`
         : config.appOrigin;
       const html = renderAppShell({
-        title: 'Celestial Meet — Connect. Learn. Achieve.',
+        title: 'Celestial Meet',
         session,
         routePath: url.pathname + url.search,
         origin: ssrOrigin,

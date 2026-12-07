@@ -362,12 +362,16 @@ export async function renderChatPage(container, ctx) {
 
     container.innerHTML = `
       <div class="tg-shell ${mobileThreadOpen ? 'mobile-thread-open' : ''} ${infoOpen ? 'info-open' : ''}">
-        <aside class="tg-sidebar" id="tg-sidebar" aria-label="Telegram chats and channels">
-          <div class="tg-sidebar-head">
-            <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
-              <input id="chat-filter-inp" class="tg-search-input" placeholder="Search chats or people…" value="${esc(channelFilter)}" aria-label="Search chats" />
+        <aside class="tg-sidebar" id="tg-sidebar" aria-label="WhatsApp-style chats and channels">
+          <div class="tg-sidebar-head" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 14px 10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <button type="button" class="tg-icon-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>
+                <strong style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.01em;">Chats</strong>
+              </div>
+              <button type="button" class="tg-icon-btn ${newChatOpen ? 'active' : ''}" id="tg-new-chat-btn" title="New Message or Group" aria-label="New Message or Group">✎</button>
             </div>
-            <button type="button" class="tg-icon-btn ${newChatOpen ? 'active' : ''}" id="tg-new-chat-btn" title="New Message or Group" aria-label="New Message or Group">✎</button>
+            <input id="chat-filter-inp" class="tg-search-input" placeholder="Search chats or people…" value="${esc(channelFilter)}" aria-label="Search chats" />
           </div>
 
           ${newChatOpen ? `
@@ -427,7 +431,7 @@ export async function renderChatPage(container, ctx) {
             <div class="tg-head-actions">
               <button type="button" class="tg-light-btn ${msgSearchOpen ? 'active' : ''}" id="tg-search-toggle" title="Search messages" aria-label="Search messages">🔍</button>
               <button type="button" class="tg-light-btn ${infoOpen ? 'active' : ''}" id="tg-info-toggle" title="Chat Info" aria-label="Chat Info">ⓘ</button>
-              <button type="button" class="btn btn-primary btn-sm" id="chat-goto-meetings">Video Call</button>
+              <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:7px 14px;" id="chat-goto-meetings">Video Call</button>
             </div>
           </header>
 
@@ -507,6 +511,7 @@ export async function renderChatPage(container, ctx) {
     drawMessages();
 
     document.getElementById('chat-goto-meetings')?.addEventListener('click', () => navigate('/app/meetings'));
+    document.getElementById('tg-home-back')?.addEventListener('click', () => navigate('/app'));
     document.getElementById('tg-mobile-back')?.addEventListener('click', () => { mobileThreadOpen = false; draw(); });
     document.getElementById('tg-new-chat-btn')?.addEventListener('click', () => { newChatOpen = !newChatOpen; draw(); });
     document.getElementById('tg-close-new-chat')?.addEventListener('click', () => { newChatOpen = false; draw(); });

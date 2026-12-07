@@ -102,9 +102,6 @@ export async function renderDashboardPage(container, ctx) {
             ${renderIcon('bell', 18)}
             ${data.unreadMailCount > 0 ? `<span class="cm-notif-dot"></span>` : ''}
           </button>
-          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="dash-mob-menu-btn" aria-label="All apps menu" title="All Tools">
-            <span style="font-size:16px;line-height:1;">☰</span>
-          </button>
         </div>
       </header>
 
@@ -327,7 +324,6 @@ export async function renderDashboardPage(container, ctx) {
       draw();
     });
     document.getElementById('dash-avatar-profile')?.addEventListener('click', () => navigate('/app/profile'));
-    document.getElementById('dash-mob-menu-btn')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('cm-open-drawer')));
     document.getElementById('dash-new-meeting')?.addEventListener('click', () => navigate('/app/meetings?create=1'));
     document.getElementById('dash-exam-btn')?.addEventListener('click', () => navigate('/app/exams'));
     document.getElementById('dash-admin-diag')?.addEventListener('click', () => navigate('/app/admin'));

@@ -69,8 +69,10 @@ function renderAuthenticatedShell(pathname, query) {
     pathname === '/app/' ||
     pathname.startsWith('/app/meetings') ||
     pathname.startsWith('/app/library') ||
+    pathname.startsWith('/app/chat') ||
     pathname.startsWith('/app/profile')
   );
+  const isChatFull = pathname.startsWith('/app/chat');
   const isBookmarkedView = pathname.startsWith('/app/library') && query?.get('bookmarked') === '1';
 
   const renderNavBtn = (item) => {
@@ -88,7 +90,7 @@ function renderAuthenticatedShell(pathname, query) {
       You are offline. Changes will pause until your connection returns.
     </div>
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
-    <div class="app-shell" data-mobile-native="${isMobileNativeRoute ? '1' : '0'}">
+    <div class="app-shell" data-mobile-native="${isMobileNativeRoute ? '1' : '0'}" data-chat-full="${isChatFull ? '1' : '0'}">
       <aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
         <div class="sidebar-brand">
           <a href="/" id="sb-home-link" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
@@ -123,7 +125,7 @@ function renderAuthenticatedShell(pathname, query) {
       <div class="app-main-col">
         <header class="topbar">
           <div class="topbar-left">
-            <button type="button" class="mobile-menu-btn" id="sb-open-btn" aria-label="Open navigation">☰ Menu</button>
+            <button type="button" class="mobile-menu-btn" id="tb-mobile-back" aria-label="Back to Settings" style="border-radius:999px;padding:5px 12px;">← Settings</button>
             <span class="topbar-title">Celestial Meet · <strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
           </div>
           <div class="topbar-right">
@@ -159,6 +161,7 @@ function renderAuthenticatedShell(pathname, query) {
   const closeSidebar = () => { sidebar.classList.remove('open'); sbBackdrop.classList.remove('open'); };
   const openSidebar = () => { sidebar.classList.add('open'); sbBackdrop.classList.add('open'); };
   document.getElementById('sb-open-btn')?.addEventListener('click', openSidebar);
+  document.getElementById('tb-mobile-back')?.addEventListener('click', () => navigate('/app/profile'));
   document.getElementById('mob-tab-more')?.addEventListener('click', openSidebar);
   window.addEventListener('cm-open-drawer', openSidebar);
   document.getElementById('sb-close-btn')?.addEventListener('click', closeSidebar);

@@ -3,10 +3,28 @@ import { renderIcon } from '../components/logo.js';
 import { openMobileInstallModal } from '../components/pwaInstall.js';
 
 export function renderProfilePage(container, ctx) {
-  const { user, navigate, setUser } = ctx;
+  const { user, navigate, setUser, query } = ctx;
   const firstName = (user.name || 'User').split(/\s+/)[0];
   const initials = (user.name || 'U').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const savedLang = localStorage.getItem('cm_pref_lang') || 'English';
+  const isStaff = user.role === 'instructor' || user.role === 'admin';
+  let settingsExpanded = query?.get('settings') === '1';
+
+  const ALL_WORKSPACE_TOOLS = [
+    { path: '/app', label: 'Home Workspace', sub: 'Search, live summary & cards', icon: 'dashboard', tone: 'blue' },
+    { path: '/app/meetings', label: 'Meetings & Classes', sub: 'Live video rooms & recordings', icon: 'meetings', tone: 'blue' },
+    { path: '/app/chat', label: 'Team Chat', sub: 'WhatsApp-style group & direct chat', icon: 'chat', tone: 'blue' },
+    { path: '/app/calendar', label: 'Academic Calendar', sub: 'Classes, exams & schedules', icon: 'calendar', tone: 'black' },
+    { path: '/app/exams', label: 'Online Exams', sub: 'Timed tests & instant grades', icon: 'exams', tone: 'red' },
+    { path: '/app/attendance', label: 'Attendance Tracker', sub: 'Live check-ins & roll call', icon: 'attendance', tone: 'blue' },
+    { path: '/app/library', label: 'Digital Library', sub: 'Books, guides & protected notes', icon: 'library', tone: 'blue' },
+    { path: '/app/mail', label: 'Inbox & Mail', sub: 'Course notices & announcements', icon: 'mail', tone: 'black' },
+    { path: '/app/scheduler', label: 'Booking Scheduler', sub: '1:1 appointments & office hours', icon: 'scheduler', tone: 'blue' },
+    { path: '/app/videos', label: 'Video Channels', sub: 'Curated lecture replays', icon: 'videos', tone: 'black' },
+    ...(isStaff ? [{ path: '/app/visitors', label: 'Visitor Passes', sub: 'Campus guest pass check-ins', icon: 'visitors', tone: 'black' }] : []),
+    ...(user.role === 'admin' ? [{ path: '/app/admin', label: 'Admin Console', sub: 'Users, SSO setup & diagnostics', icon: 'admin', tone: 'red' }] : []),
+    { path: '/app/mobile', label: 'Phone App & QR', sub: 'Install on iOS & Android', icon: 'mobile', tone: 'blue' },
+  ];
 
   function openPreferencesModal() {
     document.getElementById('cm-profile-modal')?.remove();
@@ -67,115 +85,146 @@ export function renderProfilePage(container, ctx) {
     });
   }
 
-  container.innerHTML = `
-    <section class="cm-profile-wrap" aria-label="My Profile">
-      <div class="cm-profile-topbar">
-        <button type="button" class="cm-icon-circle-btn" id="prof-back-btn" aria-label="Back to Home">
-          ${renderIcon('chevronLeft', 18)}
-        </button>
-        <h1>My Profile</h1>
-        <button type="button" class="cm-icon-circle-btn" id="prof-settings-btn" aria-label="Settings">
-          ${renderIcon('settings', 18)}
-        </button>
-      </div>
-
-      <div class="cm-profile-hero">
-        <div class="cm-profile-av-box">
-          <div class="cm-profile-av" style="background:${esc(user.avatar_color || '#155EEF')};">${esc(initials)}</div>
-          <span class="cm-profile-cam" aria-hidden="true">${renderIcon('camera', 13)}</span>
+  function draw() {
+    container.innerHTML = `
+      <section class="cm-profile-wrap" aria-label="My Profile & Settings">
+        <div class="cm-profile-topbar">
+          <button type="button" class="cm-icon-circle-btn" id="prof-back-btn" aria-label="Back to Home">
+            ${renderIcon('chevronLeft', 18)}
+          </button>
+          <h1>${settingsExpanded ? 'App Settings' : 'My Profile'}</h1>
+          <button type="button" class="cm-icon-circle-btn ${settingsExpanded ? 'active' : ''}" id="prof-settings-btn" style="${settingsExpanded ? 'background:var(--cm-blue);color:#fff;border-color:var(--cm-blue);' : ''}" aria-label="Settings">
+            ${renderIcon('settings', 18)}
+          </button>
         </div>
-        <div style="min-width:0;flex:1;">
-          <h2 style="margin:0 0 2px;font-size:21px;font-weight:800;color:var(--cm-black);">Hi, ${esc(firstName)}</h2>
-          <div style="font-size:13px;color:var(--cm-text-muted);margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;">${esc(user.email)}</div>
-          <button type="button" class="btn btn-dark btn-sm cm-pill-btn" id="prof-edit-btn">Edit Profile</button>
+
+        <div class="cm-profile-hero">
+          <div class="cm-profile-av-box">
+            <div class="cm-profile-av" style="background:${esc(user.avatar_color || '#155EEF')};">${esc(initials)}</div>
+            <span class="cm-profile-cam" aria-hidden="true">${renderIcon('camera', 13)}</span>
+          </div>
+          <div style="min-width:0;flex:1;">
+            <h2 style="margin:0 0 2px;font-size:21px;font-weight:800;color:var(--cm-black);">Hi, ${esc(firstName)}</h2>
+            <div style="font-size:13px;color:var(--cm-text-muted);margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;">${esc(user.email)}</div>
+            <button type="button" class="btn btn-dark btn-sm cm-pill-btn" id="prof-edit-btn">Edit Profile</button>
+          </div>
         </div>
-      </div>
 
-      <div class="cm-profile-group">
-        <button type="button" class="cm-profile-row" id="prof-favorites-btn">
-          <span class="cm-profile-row-left">${renderIcon('heart', 19)} <span>Favorites</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-        <button type="button" class="cm-profile-row" id="prof-downloads-btn">
-          <span class="cm-profile-row-left">${renderIcon('download', 19)} <span>Downloads &amp; Mobile App</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-      </div>
+        <div class="cm-profile-group">
+          <button type="button" class="cm-profile-row" id="prof-settings-toggle">
+            <span class="cm-profile-row-left">
+              <span style="color:var(--cm-blue);display:inline-flex;">${renderIcon('settings', 19)}</span>
+              <span><strong>Settings &amp; All App Tools</strong></span>
+            </span>
+            <span style="font-size:12px;color:var(--cm-blue);font-weight:700;">${settingsExpanded ? 'Hide ▴' : 'Open ▾'}</span>
+          </button>
 
-      <div class="cm-profile-group">
-        <button type="button" class="cm-profile-row" id="prof-lang-btn">
-          <span class="cm-profile-row-left">${renderIcon('globe', 19)} <span>Language · ${esc(savedLang)}</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-        <button type="button" class="cm-profile-row" data-prof-nav="/app/attendance">
-          <span class="cm-profile-row-left">${renderIcon('attendance', 19)} <span>My Attendance</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-        <button type="button" class="cm-profile-row" data-prof-nav="/app/calendar">
-          <span class="cm-profile-row-left">${renderIcon('calendar', 19)} <span>Academic Schedule</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-        <button type="button" class="cm-profile-row" data-prof-nav="/app/mail">
-          <span class="cm-profile-row-left">${renderIcon('mail', 19)} <span>Inbox &amp; Messages</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-        ${user.role === 'admin' ? `
-          <button type="button" class="cm-profile-row" data-prof-nav="/app/admin">
-            <span class="cm-profile-row-left">${renderIcon('admin', 19)} <span>Admin Console</span></span>
+          ${settingsExpanded ? `
+            <div class="cm-settings-drawer" id="prof-settings-drawer" aria-label="All workspace tools and settings">
+              <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--cm-text-muted);margin-bottom:10px;">
+                Workspace Menu &amp; Tools
+              </div>
+              <div class="cm-settings-grid">
+                ${ALL_WORKSPACE_TOOLS.map((item) => `
+                  <button type="button" class="cm-settings-tile" data-prof-nav="${esc(item.path)}">
+                    <span class="cm-settings-tile-icon ${esc(item.tone)}">${renderIcon(item.icon, 17)}</span>
+                    <span style="min-width:0;">
+                      <strong style="display:block;font-size:13.5px;color:var(--cm-black);">${esc(item.label)}</strong>
+                      <span style="display:block;font-size:11.5px;color:var(--cm-text-muted);">${esc(item.sub)}</span>
+                    </span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <button type="button" class="cm-profile-row" id="prof-favorites-btn">
+            <span class="cm-profile-row-left">${renderIcon('heart', 19)} <span>Favorites</span></span>
             ${renderIcon('chevronRight', 18)}
           </button>
-        ` : ''}
-      </div>
+          <button type="button" class="cm-profile-row" id="prof-downloads-btn">
+            <span class="cm-profile-row-left">${renderIcon('download', 19)} <span>Downloads &amp; Mobile App</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+        </div>
 
-      <div class="cm-profile-group">
-        <button type="button" class="cm-profile-row" id="prof-clear-cache-btn">
-          <span class="cm-profile-row-left">${renderIcon('trash', 19)} <span>Clear Cache</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-        <button type="button" class="cm-profile-row danger" id="prof-logout-btn">
-          <span class="cm-profile-row-left">${renderIcon('logout', 19)} <span>Log Out</span></span>
-          ${renderIcon('chevronRight', 18)}
-        </button>
-      </div>
+        <div class="cm-profile-group">
+          <button type="button" class="cm-profile-row" id="prof-lang-btn">
+            <span class="cm-profile-row-left">${renderIcon('globe', 19)} <span>Language · ${esc(savedLang)}</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+          <button type="button" class="cm-profile-row" data-prof-nav="/app/chat">
+            <span class="cm-profile-row-left">${renderIcon('chat', 19)} <span>Team Chat</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+          <button type="button" class="cm-profile-row" data-prof-nav="/app/exams">
+            <span class="cm-profile-row-left">${renderIcon('exams', 19)} <span>Online Exams</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+          <button type="button" class="cm-profile-row" data-prof-nav="/app/calendar">
+            <span class="cm-profile-row-left">${renderIcon('calendar', 19)} <span>Academic Schedule</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+          <button type="button" class="cm-profile-row" data-prof-nav="/app/mail">
+            <span class="cm-profile-row-left">${renderIcon('mail', 19)} <span>Inbox &amp; Messages</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+        </div>
 
-      <div class="cm-profile-ver">Celestial Meet · Version 1.2</div>
-    </section>
-  `;
+        <div class="cm-profile-group">
+          <button type="button" class="cm-profile-row" id="prof-clear-cache-btn">
+            <span class="cm-profile-row-left">${renderIcon('trash', 19)} <span>Clear Cache</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+          <button type="button" class="cm-profile-row danger" id="prof-logout-btn">
+            <span class="cm-profile-row-left">${renderIcon('logout', 19)} <span>Log Out</span></span>
+            ${renderIcon('chevronRight', 18)}
+          </button>
+        </div>
 
-  document.getElementById('prof-back-btn')?.addEventListener('click', () => navigate('/app'));
-  document.getElementById('prof-settings-btn')?.addEventListener('click', () => {
-    if (user.role === 'admin') navigate('/app/admin');
-    else openPreferencesModal();
-  });
-  document.getElementById('prof-edit-btn')?.addEventListener('click', openPreferencesModal);
-  document.getElementById('prof-lang-btn')?.addEventListener('click', openPreferencesModal);
-  document.getElementById('prof-favorites-btn')?.addEventListener('click', () => navigate('/app/library?bookmarked=1'));
-  document.getElementById('prof-downloads-btn')?.addEventListener('click', openMobileInstallModal);
+        <div class="cm-profile-ver">Celestial Meet · Version 1.2</div>
+      </section>
+    `;
 
-  container.querySelectorAll('[data-prof-nav]').forEach((btn) => {
-    btn.addEventListener('click', () => navigate(btn.getAttribute('data-prof-nav')));
-  });
+    document.getElementById('prof-back-btn')?.addEventListener('click', () => navigate('/app'));
+    const toggleSettings = () => {
+      settingsExpanded = !settingsExpanded;
+      draw();
+    };
+    document.getElementById('prof-settings-btn')?.addEventListener('click', toggleSettings);
+    document.getElementById('prof-settings-toggle')?.addEventListener('click', toggleSettings);
+    document.getElementById('prof-edit-btn')?.addEventListener('click', openPreferencesModal);
+    document.getElementById('prof-lang-btn')?.addEventListener('click', openPreferencesModal);
+    document.getElementById('prof-favorites-btn')?.addEventListener('click', () => navigate('/app/library?bookmarked=1'));
+    document.getElementById('prof-downloads-btn')?.addEventListener('click', openMobileInstallModal);
 
-  document.getElementById('prof-clear-cache-btn')?.addEventListener('click', async () => {
-    try {
-      if ('caches' in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+    container.querySelectorAll('[data-prof-nav]').forEach((btn) => {
+      btn.addEventListener('click', () => navigate(btn.getAttribute('data-prof-nav')));
+    });
+
+    document.getElementById('prof-clear-cache-btn')?.addEventListener('click', async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        showToast('App cache cleared cleanly.');
+      } catch {
+        showToast('App cache refreshed.');
       }
-      showToast('App cache cleared cleanly.');
-    } catch {
-      showToast('App cache refreshed.');
-    }
-  });
+    });
 
-  document.getElementById('prof-logout-btn')?.addEventListener('click', async () => {
-    try {
-      await apiFetch('/api/auth/logout', { method: 'POST', json: {} });
-    } catch { /* ignore */ } finally {
-      setCsrfToken(null);
-      setUser(null);
-      showToast('Signed out.');
-      navigate('/');
-    }
-  });
+    document.getElementById('prof-logout-btn')?.addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/auth/logout', { method: 'POST', json: {} });
+      } catch { /* ignore */ } finally {
+        setCsrfToken(null);
+        setUser(null);
+        showToast('Signed out.');
+        navigate('/');
+      }
+    });
+  }
+
+  draw();
 }

@@ -3478,21 +3478,36 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   .lib-hero-grid { grid-template-columns: 1fr; }
 }
 
-/* Telegram-Style Messaging Workspace (Celestial Theme) */
+/* Telegram / WhatsApp-Model Messaging Workspace (Celestial Theme, Full-Page Fill) */
+.app-shell[data-chat-full="1"] .main-content {
+  padding: 0;
+  max-width: none;
+  width: 100%;
+  height: calc(100dvh - 53px);
+  overflow: hidden;
+}
+.app-shell[data-chat-full="1"] .tg-shell,
+.app-shell[data-chat-full="1"] .tg-shell.info-open {
+  height: 100%;
+  min-height: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+}
 .tg-shell {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr);
+  grid-template-columns: 320px minmax(0, 1fr);
   height: calc(100dvh - 104px);
   min-height: 540px;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--cm-border);
-  background: #EEF3FB;
+  background: #ECEFF4;
   box-shadow: 0 12px 34px rgba(11, 11, 15, 0.08);
   position: relative;
 }
 .tg-shell.info-open {
-  grid-template-columns: 272px minmax(0, 1fr) 268px;
+  grid-template-columns: 300px minmax(0, 1fr) 280px;
 }
 .tg-sidebar {
   background: var(--cm-black);
@@ -3713,21 +3728,26 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background-color: #EEF3FB;
-  background-image: radial-gradient(rgba(21, 94, 239, 0.08) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-color: #ECEFF5;
+  background-image:
+    radial-gradient(rgba(11, 11, 15, 0.045) 1.1px, transparent 1.1px),
+    radial-gradient(rgba(21, 94, 239, 0.045) 1.1px, transparent 1.1px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
   position: relative;
 }
 .tg-chat-header {
   background: #FFFFFF;
   color: var(--cm-text);
-  padding: 10px 14px;
+  padding: 10px 18px;
+  min-height: 62px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-shrink: 0;
   border-bottom: 1px solid var(--cm-border);
+  box-shadow: 0 1px 4px rgba(11, 11, 15, 0.04);
 }
 .tg-head-left {
   display: flex;
@@ -3870,13 +3890,15 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
 .tg-bubble.theirs {
   background: #FFFFFF;
   color: var(--cm-text);
-  border: 1px solid #DCE4F0;
-  border-bottom-left-radius: 4px;
+  border: 1px solid #E2E8F0;
+  border-top-left-radius: 4px;
+  box-shadow: 0 1px 4px rgba(11, 11, 15, 0.06);
 }
 .tg-bubble.mine {
-  background: var(--cm-blue);
+  background: linear-gradient(135deg, #155EEF 0%, #0F4CD4 100%);
   color: #FFFFFF;
-  border-bottom-right-radius: 4px;
+  border-top-right-radius: 4px;
+  box-shadow: 0 2px 8px rgba(21, 94, 239, 0.22);
 }
 .tg-sender-name {
   font-size: 12px;
@@ -3923,7 +3945,7 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
 }
 .tg-bubble.mine .tg-bubble-meta { color: rgba(255, 255, 255, 0.82); }
 .tg-ticks {
-  color: #FFFFFF;
+  color: #93C5FD;
   font-weight: 700;
   letter-spacing: -1.5px;
 }
@@ -3989,6 +4011,9 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   gap: 8px;
   flex-shrink: 0;
   position: relative;
+  background: rgba(247, 248, 250, 0.92);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--cm-border);
 }
 .tg-reply-banner {
   background: #FFFFFF;
@@ -4035,13 +4060,14 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   flex: 1;
   min-width: 0;
   background: #FFFFFF;
-  border: 1px solid #D5DEEC;
-  border-radius: 16px;
-  padding: 5px 10px 5px 6px;
+  border: 1px solid #DCE3EF;
+  border-radius: 999px;
+  padding: 4px 14px 4px 8px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 6px;
-  box-shadow: 0 3px 12px rgba(11, 11, 15, 0.05);
+  box-shadow: 0 2px 10px rgba(11, 11, 15, 0.05);
 }
 .tg-composer-pill:focus-within { border-color: var(--cm-blue); }
 .tg-composer-input {
@@ -5107,6 +5133,50 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   color: var(--cm-text-muted);
   margin-top: 18px;
 }
+.cm-settings-drawer {
+  background: var(--cm-bg);
+  border: 1px solid var(--cm-border);
+  border-radius: 16px;
+  padding: 14px;
+  margin: 4px 0 10px;
+}
+.cm-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cm-settings-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--cm-border);
+  background: var(--cm-white);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.cm-settings-tile:hover {
+  border-color: var(--cm-blue);
+  transform: translateY(-1px);
+}
+.cm-settings-tile-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--cm-blue-soft);
+  color: var(--cm-blue);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cm-settings-tile-icon.black { background: var(--cm-black); color: #fff; }
+.cm-settings-tile-icon.red { background: var(--cm-red-soft); color: var(--cm-red); }
+@media (max-width: 560px) {
+  .cm-settings-grid { grid-template-columns: 1fr; }
+}
 
 /* Mobile Onboarding Splash Dome & Welcome Screens (Screenshots 5 & 7) */
 .cm-mobile-splash {
@@ -5249,8 +5319,13 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   .main-content {
     padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(86px + env(safe-area-inset-bottom, 0px));
   }
+  .app-shell[data-chat-full="1"] .main-content {
+    padding: env(safe-area-inset-top, 0px) 0 calc(66px + env(safe-area-inset-bottom, 0px)) 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
   .tg-shell, .tg-shell.info-open {
-    height: calc(100dvh - 156px - env(safe-area-inset-bottom, 0px));
+    height: 100%;
     min-height: 440px;
   }
   .mobile-bottom-nav {

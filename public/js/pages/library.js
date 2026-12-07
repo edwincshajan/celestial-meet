@@ -406,9 +406,6 @@ export async function renderLibraryPage(container, ctx) {
         </div>
         <div class="cm-home-actions">
           ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="lib-toggle-upload">+ Add</button>` : ''}
-          <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="lib-mob-menu-btn" aria-label="All apps menu">
-            <span style="font-size:16px;line-height:1;">☰</span>
-          </button>
         </div>
       </header>
 
@@ -596,7 +593,6 @@ export async function renderLibraryPage(container, ctx) {
     }
 
     document.getElementById('lib-back-home')?.addEventListener('click', () => ctx.navigate('/app'));
-    document.getElementById('lib-mob-menu-btn')?.addEventListener('click', () => window.dispatchEvent(new CustomEvent('cm-open-drawer')));
     document.getElementById('lib-toggle-upload')?.addEventListener('click', () => {
       showUploadModal = true;
       openUploadModal();
