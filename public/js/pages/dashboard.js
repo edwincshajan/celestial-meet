@@ -58,8 +58,8 @@ export async function renderDashboardPage(container, ctx) {
 
     const quickSpaces = [
       {
-        title: isStaff ? 'Start New Meeting' : 'Live Classrooms',
-        sub: `${data.liveMeetings.length} active · ${liveCount} live now`,
+        title: isStaff ? 'New Meeting' : 'Classrooms',
+        sub: `${data.liveMeetings.length} active · ${liveCount} live`,
         icon: 'meetings',
         tone: 'tone-blue',
         badge: liveCount > 0 ? `${liveCount} LIVE` : 'ROOMS',
@@ -136,10 +136,10 @@ export async function renderDashboardPage(container, ctx) {
       <div class="cm-chip-rail cm-chip-wrap cm-home-chips" role="tablist" aria-label="Workspace filter">
         ${[
           { id: 'all', label: 'All' },
-          { id: 'meetings', label: `Meetings (${data.liveMeetings.length})` },
-          { id: 'exams', label: `Exams (${data.publishedExams.length})` },
-          { id: 'calendar', label: `Schedule (${data.upcomingEvents.length})` },
-          { id: 'library', label: `Library (${data.bookmarks.length})` },
+          { id: 'meetings', label: 'Meetings' },
+          { id: 'exams', label: 'Exams' },
+          { id: 'calendar', label: 'Schedule' },
+          { id: 'library', label: 'Library' },
         ].map((chip) => `
           <button type="button" class="cm-chip ${activeFilter === chip.id ? 'active' : ''}" data-dash-filter="${chip.id}">
             ${esc(chip.label)}
@@ -179,8 +179,8 @@ export async function renderDashboardPage(container, ctx) {
         </section>
       ` : ''}
 
-      <div class="grid-2" style="align-items:start;">
-        <div class="list-stack" style="gap:18px;">
+      <div class="cm-home-bento">
+        <div class="list-stack" style="gap:16px;">
           ${showSection('meetings') ? `
             <section class="cm-home-panel">
               <div class="cm-sec-head" style="margin-bottom:12px;">
@@ -249,7 +249,7 @@ export async function renderDashboardPage(container, ctx) {
           ` : ''}
         </div>
 
-        <div class="list-stack" style="gap:18px;">
+        <div class="list-stack" style="gap:16px;">
           ${showSection('exams') ? `
             <section class="cm-home-panel">
               <div class="cm-sec-head" style="margin-bottom:12px;">

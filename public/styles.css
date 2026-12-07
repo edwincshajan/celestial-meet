@@ -5015,6 +5015,29 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   padding: 6px 12px;
   font-size: 12.5px;
 }
+.cm-home-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.cm-home-bento > * {
+  min-width: 0;
+}
+.cm-home-bento .cm-row-card {
+  padding: 11px;
+  gap: 11px;
+}
+.cm-home-bento .cm-row-thumb {
+  width: 82px;
+  min-height: 74px;
+  padding: 8px 6px;
+}
+@media (max-width: 680px) {
+  .cm-home-bento {
+    grid-template-columns: 1fr;
+  }
+}
 .cm-icon-circle-btn {
   width: 40px;
   height: 40px;
