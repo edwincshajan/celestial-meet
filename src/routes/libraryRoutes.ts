@@ -137,10 +137,13 @@ export async function handleLibraryRoutes(
     const buf = storage.readObject(String(resRow.storage_key));
     if (!buf) throw new HttpError(404, 'FILE_NOT_FOUND', 'File missing from private storage.');
 
+    const inlineMode = url.searchParams.get('inline') === '1';
+    const disposition = inlineMode ? 'inline' : 'attachment';
+    const safeName = String(resRow.file_name || 'resource').replace(/"/g, '');
     res.writeHead(200, {
       'Content-Type': String(resRow.mime_type || 'application/octet-stream'),
       'Content-Length': String(buf.byteLength),
-      'Content-Disposition': `attachment; filename="${String(resRow.file_name || 'resource')}"`,
+      'Content-Disposition': `${disposition}; filename="${safeName}"`,
       'Cache-Control': 'private, no-store',
     });
     res.end(buf);

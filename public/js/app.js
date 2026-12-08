@@ -130,7 +130,6 @@ function renderAuthenticatedShell(pathname, query) {
           </div>
           <div class="topbar-right">
             ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-secondary btn-sm tb-install-pill" id="tb-install-btn">Get App</button>`}
-            <button type="button" class="btn btn-secondary btn-sm tb-public-pill" id="tb-landing-btn">Public Site</button>
             <button type="button" class="topbar-user-pill" id="tb-profile-btn" style="cursor:pointer;" title="Open My Profile">
               <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};">${esc(currentUser.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())}</span>
               <span class="topbar-email-badge">${esc(currentUser.email)}</span>

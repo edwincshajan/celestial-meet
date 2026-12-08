@@ -11,7 +11,6 @@ export async function renderLibraryPage(container, ctx) {
   let allResources = [];
   let resources = [];
   let activeResource = null;
-  let isFullPreview = false;
   let showUploadModal = false;
   let readerVeiled = false;
   let veilReason = '';
@@ -62,10 +61,13 @@ export async function renderLibraryPage(container, ctx) {
     if (readerVeiled) return;
     readerVeiled = true;
     veilReason = reason;
-    apiFetch(`/api/library/${encodeURIComponent(resourceId)}/deterrent-event`, {
-      method: 'POST',
-      json: { trigger: reason },
-    }).catch(() => {});
+    const target = allResources.find((r) => r.id === resourceId) || activeResource;
+    if (isProtectedNote(target)) {
+      apiFetch(`/api/library/${encodeURIComponent(resourceId)}/deterrent-event`, {
+        method: 'POST',
+        json: { trigger: reason },
+      }).catch(() => {});
+    }
     document.querySelectorAll('.js-protected-body').forEach((el) => el.classList.add('veiled'));
     document.querySelectorAll('.js-protected-reason').forEach((el) => { el.textContent = reason; });
     document.querySelectorAll('.js-protected-shield').forEach((el) => { el.style.display = 'flex'; });
@@ -80,7 +82,7 @@ export async function renderLibraryPage(container, ctx) {
 
   function attachProtectionListeners(res) {
     cleanupProtections();
-    if (!isProtectedNote(res)) return;
+    if (!res) return;
 
     const onKeyDown = (e) => {
       if (!document.querySelector('.js-protected-body')) {
@@ -119,7 +121,11 @@ export async function renderLibraryPage(container, ctx) {
         cleanupProtections();
         return;
       }
-      triggerVeil('Window lost focus (screen capture / external app switch deterrent).', res.id);
+      setTimeout(() => {
+        if (!document.querySelector('.js-protected-body')) return;
+        if (document.activeElement && document.activeElement.tagName === 'IFRAME') return;
+        triggerVeil('Window lost focus (screen capture / external app switch deterrent).', res.id);
+      }, 0);
     };
 
     document.addEventListener('keydown', onKeyDown, true);
@@ -267,129 +273,152 @@ export async function renderLibraryPage(container, ctx) {
     });
   }
 
-  function closeFullPreviewModal() {
-    document.getElementById('full-preview-modal')?.remove();
-    isFullPreview = false;
-  }
-
-  function renderFullPreviewModal() {
-    document.getElementById('full-preview-modal')?.remove();
-    if (!isFullPreview || !activeResource) return;
-
-    const prot = isProtectedNote(activeResource);
-    const modal = document.createElement('div');
-    modal.id = 'full-preview-modal';
-    modal.className = 'full-preview-backdrop';
-    modal.innerHTML = `
-      <div class="full-preview-dialog ${prot ? 'is-protected' : ''}" role="dialog" aria-modal="true" aria-labelledby="fp-title">
-        <div class="full-preview-header">
-          <div style="min-width:0;">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <span class="badge badge-blue">${esc(activeResource.category[0].toUpperCase() + activeResource.category.slice(1))}</span>
-              ${activeResource.is_sample ? `<span class="badge badge-neutral">Sample Content</span>` : ''}
-              ${prot ? `<span class="badge badge-red">View-Only · No Download · Capture Deterred</span>` : ''}
-            </div>
-            <h2 id="fp-title" style="margin:6px 0 0;font-size:18px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(activeResource.title)}</h2>
-            <div style="font-size:12px;color:#9CA4B5;">By ${esc(activeResource.author)} · ${esc(activeResource.subject)}</div>
-          </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
-            <button type="button" class="btn btn-secondary btn-sm" id="fp-bmk-btn">${activeResource.is_bookmarked ? '★ Saved' : '☆ Bookmark'}</button>
-            ${activeResource.file_name && !prot ? `<a class="btn btn-primary btn-sm" href="/api/library/${encodeURIComponent(activeResource.id)}/file">Download</a>` : ''}
-            <button type="button" class="btn btn-danger btn-sm" id="fp-close-btn">Close Preview</button>
-          </div>
-        </div>
-
-        <div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column;">
-          <div class="full-preview-body js-protected-body ${prot ? 'is-protected' : ''} ${prot && readerVeiled ? 'veiled' : ''}" id="fp-body">
-            <div style="max-width:780px;margin:0 auto;">
-              ${activeResource.content_markdown ? renderMarkdownPreview(activeResource.content_markdown) : '<p>No inline preview available.</p>'}
-            </div>
-          </div>
-          ${prot ? `
-            <div class="protected-watermark" aria-hidden="true">
-              PROTECTED · ${esc(user.name)} (${esc(user.email)}) · NO DOWNLOAD
-            </div>
-            <div class="protected-shield js-protected-shield" style="display:${readerVeiled ? 'flex' : 'none'};">
-              <span class="badge badge-red">Protected Digital Note Hidden</span>
-              <p class="js-protected-reason" style="margin:0;font-size:14px;max-width:400px;">${esc(veilReason || 'Window focus changed or screen capture key detected.')}</p>
-              <button type="button" class="btn btn-primary btn-sm js-resume-protected">Resume Protected Reading</button>
-            </div>
-          ` : ''}
-        </div>
-
-        <div class="full-preview-footer">
-          <form id="fp-progress-form" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;flex:1;">
-            <label for="fp-prog-range" style="font-size:13px;font-weight:600;white-space:nowrap;">
-              Progress: <span id="fp-prog-val">${activeResource.progress_percent}%</span>
-            </label>
-            <input id="fp-prog-range" type="range" min="0" max="100" value="${activeResource.progress_percent}" style="accent-color:var(--cm-blue);width:140px;" />
-            <input id="fp-prog-note" class="input" style="flex:1;min-width:180px;max-width:340px;" value="${esc(activeResource.last_note || '')}" placeholder="Study note…" />
-            <button type="submit" class="btn btn-primary btn-sm">Save Progress</button>
-          </form>
-          ${prot ? `<span style="font-size:11.5px;color:var(--cm-red);font-weight:600;">No Download · Copy/Print Blocked · Capture Deterred</span>` : ''}
-        </div>
-      </div>
-    `;
-
-    document.body.appendChild(modal);
-
-    if (prot) {
-      const fpBody = document.getElementById('fp-body');
-      ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach((evt) => {
-        fpBody?.addEventListener(evt, (e) => {
-          e.preventDefault();
-          if (evt === 'copy' || evt === 'cut') {
-            showToast('Copying is disabled on protected digital notes.', 'error');
-          }
-        });
-      });
-      modal.querySelector('.js-resume-protected')?.addEventListener('click', clearVeil);
-    }
-
-    const closeAll = () => {
-      document.removeEventListener('keydown', onEsc);
-      closeFullPreviewModal();
-      draw();
-    };
-    const onEsc = (e) => { if (e.key === 'Escape') closeAll(); };
-    document.addEventListener('keydown', onEsc);
-
-    document.getElementById('fp-close-btn')?.addEventListener('click', closeAll);
-    modal.addEventListener('click', (ev) => { if (ev.target === modal) closeAll(); });
-
-    document.getElementById('fp-bmk-btn')?.addEventListener('click', async () => {
-      const res = await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/bookmark`, { method: 'POST', json: {} });
-      showToast(res.bookmarked ? 'Added to bookmarks.' : 'Removed from bookmarks.');
-      await loadLibrary();
-    });
-
-    document.getElementById('fp-prog-range')?.addEventListener('input', (e) => {
-      document.getElementById('fp-prog-val').textContent = `${e.target.value}%`;
-    });
-
-    document.getElementById('fp-progress-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/progress`, {
-        method: 'PUT',
-        json: {
-          progressPercent: Number(document.getElementById('fp-prog-range').value),
-          lastNote: document.getElementById('fp-prog-note').value,
-        },
-      });
-      showToast('Reading progress saved.');
-      await loadLibrary();
-    });
-  }
-
   function draw() {
     cleanupProtections();
-    const activeProtected = isProtectedNote(activeResource);
     const totalCount = allResources.length;
     const protectedCount = allResources.filter(isProtectedNote).length;
     const bookmarkedCount = allResources.filter((r) => r.is_bookmarked).length;
     const avgProgress = totalCount > 0
       ? Math.round(allResources.reduce((acc, r) => acc + Number(r.progress_percent || 0), 0) / totalCount)
       : 0;
+
+    if (activeResource) {
+      const prot = isProtectedNote(activeResource);
+      const mime = String(activeResource.mime_type || '').toLowerCase();
+      const fname = String(activeResource.file_name || '').toLowerCase();
+      const isPdfFile = Boolean(activeResource.file_name && Number(activeResource.allow_download) !== 0 && (mime === 'application/pdf' || fname.endsWith('.pdf')));
+      const isImgFile = Boolean(activeResource.file_name && Number(activeResource.allow_download) !== 0 && mime.startsWith('image/'));
+      const fileInlineUrl = `/api/library/${encodeURIComponent(activeResource.id)}/file?inline=1`;
+
+      container.innerHTML = `
+        <section class="lib-full-reader" aria-label="${esc(activeResource.title)}">
+          <header class="lib-full-reader-head">
+            <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+              <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="lib-reader-back">← Back to Library</button>
+              <div style="min-width:0;">
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:4px;">
+                  <span class="badge badge-blue">${esc(activeResource.category[0].toUpperCase() + activeResource.category.slice(1))}</span>
+                  ${activeResource.is_sample ? `<span class="badge badge-neutral">Sample</span>` : ''}
+                  <span class="badge badge-red">Protected Reader · Capture Deterred</span>
+                </div>
+                <h1 style="margin:0;font-size:20px;color:var(--cm-text);line-height:1.25;">${esc(activeResource.title)}</h1>
+                <div style="font-size:12.5px;color:var(--cm-text-muted);margin-top:2px;">By ${esc(activeResource.author)} · ${esc(activeResource.subject)}</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
+              <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="lib-reader-bmk">
+                ${activeResource.is_bookmarked ? '♥ Saved' : '♡ Bookmark'}
+              </button>
+              ${activeResource.file_name && Number(activeResource.allow_download) !== 0
+                ? `<a class="btn btn-secondary btn-sm cm-pill-btn" href="/api/library/${encodeURIComponent(activeResource.id)}/file">Download (${formatBytes(activeResource.size_bytes)})</a>`
+                : ''}
+              ${(user.role === 'admin' || activeResource.uploaded_by === user.id) && !activeResource.is_sample
+                ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);" id="del-res-btn">Delete</button>`
+                : ''}
+            </div>
+          </header>
+
+          <div class="lib-full-reader-stage">
+            <div class="lib-reader-viewport js-protected-body ${readerVeiled ? 'veiled' : ''}" id="protected-reader-body">
+              ${isPdfFile ? `
+                <iframe
+                  class="lib-pdf-frame"
+                  src="${fileInlineUrl}#toolbar=0&navpanes=0&scrollbar=1"
+                  title="${esc(activeResource.title)}"
+                ></iframe>
+              ` : isImgFile ? `
+                <div class="lib-reader-article" style="text-align:center;">
+                  <img class="lib-img-frame" src="${fileInlineUrl}" alt="${esc(activeResource.title)}" />
+                  ${activeResource.content_markdown ? `<div style="text-align:left;margin-top:20px;">${renderMarkdownPreview(activeResource.content_markdown)}</div>` : ''}
+                </div>
+              ` : `
+                <article class="lib-reader-article">
+                  ${activeResource.content_markdown
+                    ? renderMarkdownPreview(activeResource.content_markdown)
+                    : `<p style="color:var(--cm-text-muted);">${prot ? 'View-only protected note.' : 'No inline reading content attached to this entry.'}</p>`}
+                </article>
+              `}
+            </div>
+
+            <div class="protected-watermark" aria-hidden="true">
+              PROTECTED VIEW · ${esc(user.name)} (${esc(user.email)}) · NO COPY OR CAPTURE
+            </div>
+
+            <div class="protected-shield js-protected-shield" id="protected-shield-overlay" style="display:${readerVeiled ? 'flex' : 'none'};">
+              <span class="badge badge-blue">Protected Reading Paused</span>
+              <p id="protected-shield-reason" class="js-protected-reason" style="margin:0;font-size:14px;color:var(--cm-text);max-width:420px;">${esc(veilReason || 'Window focus changed or capture key detected.')}</p>
+              <button type="button" class="btn btn-primary btn-sm cm-pill-btn js-resume-protected" id="resume-protected-btn">Resume Reading</button>
+            </div>
+          </div>
+
+          <footer class="lib-full-reader-foot">
+            <form id="progress-form" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;flex:1;">
+              <label for="prog-range" style="font-size:13px;font-weight:700;white-space:nowrap;">
+                Progress: <span id="prog-val" style="color:var(--cm-blue);">${activeResource.progress_percent}%</span>
+              </label>
+              <input id="prog-range" type="range" min="0" max="100" value="${activeResource.progress_percent}" style="accent-color:var(--cm-blue);width:140px;" />
+              <input id="prog-note" class="input" style="flex:1;min-width:180px;max-width:340px;" value="${esc(activeResource.last_note || '')}" placeholder="Chapter or page note…" />
+              <button type="submit" class="btn btn-primary btn-sm cm-pill-btn">Save Progress</button>
+            </form>
+            <span style="font-size:11.5px;color:var(--cm-text-muted);">
+              Copying, right-click, printing &amp; capture shortcuts are deterred with watermark &amp; focus veil; browsers cannot guarantee OS hardware locks.
+            </span>
+          </footer>
+        </section>
+      `;
+
+      const bodyEl = document.getElementById('protected-reader-body');
+      ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach((evt) => {
+        bodyEl?.addEventListener(evt, (e) => {
+          e.preventDefault();
+          if (evt === 'copy' || evt === 'cut') {
+            showToast('Copying is disabled inside Protected Reader.', 'error');
+          }
+        });
+      });
+      document.getElementById('resume-protected-btn')?.addEventListener('click', clearVeil);
+      attachProtectionListeners(activeResource);
+
+      document.getElementById('lib-reader-back')?.addEventListener('click', () => {
+        cleanupProtections();
+        readerVeiled = false;
+        veilReason = '';
+        activeResource = null;
+        draw();
+      });
+
+      document.getElementById('lib-reader-bmk')?.addEventListener('click', async () => {
+        const res = await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/bookmark`, { method: 'POST', json: {} });
+        showToast(res.bookmarked ? 'Added to bookmarks.' : 'Removed from bookmarks.');
+        await loadLibrary();
+      });
+
+      document.getElementById('prog-range')?.addEventListener('input', (e) => {
+        document.getElementById('prog-val').textContent = `${e.target.value}%`;
+      });
+
+      document.getElementById('progress-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/progress`, {
+          method: 'PUT',
+          json: {
+            progressPercent: Number(document.getElementById('prog-range').value),
+            lastNote: document.getElementById('prog-note').value,
+          },
+        });
+        showToast('Reading progress saved.');
+        await loadLibrary();
+      });
+
+      document.getElementById('del-res-btn')?.addEventListener('click', async () => {
+        await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}`, { method: 'DELETE' });
+        cleanupProtections();
+        activeResource = null;
+        showToast('Resource deleted.');
+        await loadLibrary();
+      });
+      return;
+    }
 
     container.innerHTML = `
       <header class="cm-home-top" style="margin-bottom:14px;">
@@ -418,7 +447,7 @@ export async function renderLibraryPage(container, ctx) {
         <button type="submit" class="btn btn-primary btn-sm cm-pill-btn" style="height:46px;padding:0 18px;">Search</button>
       </form>
 
-      <div class="cm-chip-rail" aria-label="Library categories">
+      <div class="cm-chip-rail cm-chip-wrap" aria-label="Library categories">
         ${[
           { id: 'all', label: 'All' },
           { id: 'protected_notes', label: 'Protected Notes' },
@@ -446,16 +475,17 @@ export async function renderLibraryPage(container, ctx) {
             ${allResources.slice(0, 3).map((r, idx) => {
               const prot = isProtectedNote(r);
               const tone = prot ? 'tone-red' : idx === 1 ? 'tone-blue' : 'tone-soft';
+              const isLight = tone === 'tone-soft';
               return `
-                <button type="button" class="cm-visual-card" data-full-res="${esc(r.id)}">
+                <button type="button" class="cm-visual-card" data-open-res="${esc(r.id)}">
                   <div class="cm-visual-cover cm-visual-cover-tall ${tone}">
                     <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <span class="badge ${prot ? 'badge-red' : 'badge-blue'}" style="font-size:10px;background:rgba(255,255,255,0.18);color:#fff;">
+                      <span class="badge" style="font-size:10px;${isLight ? 'background:#FFFFFF;color:var(--cm-blue);border:1px solid #C9DBFF;' : 'background:rgba(255,255,255,0.2);color:#FFFFFF;'}">
                         ${esc(r.category.toUpperCase())}
                       </span>
-                      ${r.is_bookmarked ? `<span style="color:#fff;">${renderIcon('heartFilled', 15)}</span>` : ''}
+                      ${r.is_bookmarked ? `<span style="color:${isLight ? 'var(--cm-blue)' : '#FFFFFF'};">${renderIcon('heartFilled', 15)}</span>` : ''}
                     </div>
-                    <div style="font-size:12px;opacity:0.86;font-weight:600;">${esc(r.subject)}</div>
+                    <div style="font-size:12px;opacity:0.9;font-weight:600;">${esc(r.subject)}</div>
                   </div>
                   <div class="cm-visual-bar">
                     <span class="cm-visual-bar-title">${esc(r.title)}</span>
@@ -467,130 +497,43 @@ export async function renderLibraryPage(container, ctx) {
         </section>
       ` : ''}
 
-      <div class="grid-2" style="align-items:start;">
-        <section>
-          <div class="cm-sec-head">
-            <h2>${bookmarkedOnly ? 'Saved Favorites' : 'Featured Resources'}</h2>
-            <span style="font-size:12.5px;color:var(--cm-text-muted);font-weight:600;">${resources.length} items</span>
-          </div>
-          <div class="list-stack">
-            ${resources.length === 0 ? `<div class="empty-state">No library items match your filter.</div>` : resources.map((r) => {
-              const prot = isProtectedNote(r);
-              const thumbTone = prot ? 'red' : r.category === 'book' ? 'blue' : 'soft';
-              return `
-                <article class="cm-row-card" style="border-color:${activeResource?.id === r.id ? 'var(--cm-blue)' : 'var(--cm-border)'};">
-                  <div class="cm-row-thumb ${thumbTone}">
-                    ${renderIcon('library', 22)}
-                    <span>${esc(r.category[0].toUpperCase() + r.category.slice(1))}</span>
+      <section>
+        <div class="cm-sec-head">
+          <h2>${bookmarkedOnly ? 'Saved Favorites' : 'Library Collection'}</h2>
+          <span style="font-size:12.5px;color:var(--cm-text-muted);font-weight:600;">${resources.length} items · Click any book or PDF to read full-page</span>
+        </div>
+        <div class="cm-library-grid">
+          ${resources.length === 0 ? `<div class="empty-state">No library items match your filter.</div>` : resources.map((r) => {
+            const prot = isProtectedNote(r);
+            const thumbTone = prot ? 'red' : r.category === 'book' ? 'blue' : 'soft';
+            return `
+              <article class="cm-row-card lib-clickable-card" data-open-res="${esc(r.id)}" tabindex="0" role="button" aria-label="Read ${esc(r.title)}">
+                <div class="cm-row-thumb ${thumbTone}">
+                  ${renderIcon('library', 22)}
+                  <span>${esc(r.category[0].toUpperCase() + r.category.slice(1))}</span>
+                </div>
+                <div class="cm-row-body">
+                  <div class="cm-row-head">
+                    <h2 class="cm-row-title" style="font-size:15.5px;">${esc(r.title)}</h2>
+                    <button type="button" class="cm-heart-btn ${r.is_bookmarked ? 'saved' : ''}" data-bmk-id="${esc(r.id)}" aria-label="Toggle favorite">
+                      ${renderIcon(r.is_bookmarked ? 'heartFilled' : 'heart', 18)}
+                    </button>
                   </div>
-                  <div class="cm-row-body">
-                    <div class="cm-row-head">
-                      <h2 class="cm-row-title" style="font-size:15.5px;">${esc(r.title)}</h2>
-                      <button type="button" class="cm-heart-btn ${r.is_bookmarked ? 'saved' : ''}" data-bmk-id="${esc(r.id)}" aria-label="Toggle favorite">
-                        ${renderIcon(r.is_bookmarked ? 'heartFilled' : 'heart', 18)}
-                      </button>
-                    </div>
-                    <p class="cm-row-desc">${esc(r.description)}</p>
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--cm-text-muted);">
-                      <span>${esc(r.author)}</span>
-                      <span>·</span>
-                      <span>${r.progress_percent}% read</span>
-                      ${prot ? `<span class="badge badge-red" style="font-size:10px;">View-Only</span>` : ''}
-                    </div>
-                    <div class="cm-row-meta" style="margin-top:4px;">
-                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                        <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:5px 12px;" data-full-res="${esc(r.id)}">${prot ? 'Open Protected' : 'Full Preview'}</button>
-                        <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:5px 12px;" data-open-res="${esc(r.id)}">Reader</button>
-                        ${r.file_name && Number(r.allow_download) !== 0
-                          ? `<a class="btn btn-secondary btn-sm cm-pill-btn" style="padding:5px 12px;" href="/api/library/${encodeURIComponent(r.id)}/file">Download (${formatBytes(r.size_bytes)})</a>`
-                          : ''}
-                      </div>
-                    </div>
+                  <p class="cm-row-desc">${esc(r.description)}</p>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--cm-text-muted);margin-top:2px;">
+                    <span>${esc(r.author)}</span>
+                    <span>·</span>
+                    <span>${r.progress_percent}% read</span>
+                    ${r.file_name ? `<span class="badge badge-blue" style="font-size:10px;">${esc(r.file_name)}</span>` : ''}
+                    ${prot ? `<span class="badge badge-red" style="font-size:10px;">View-Only</span>` : ''}
                   </div>
-                </article>
-              `;
-            }).join('')}
-          </div>
-        </section>
-
-        <section class="card" style="position:sticky;top:76px;border-radius:18px;">
-          ${!activeResource ? `
-            <div class="empty-state" style="border:none;">
-              <strong>Select a resource</strong>
-              <p style="margin:6px 0 0;">Click <strong>Open Full Preview</strong> on any digital note for distraction-free reading, or use Side Reader.</p>
-            </div>
-          ` : `
-            <div style="display:flex;justify-content:space-between;align-items:start;gap:8px;margin-bottom:10px;">
-              <div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  ${activeResource.is_sample ? `<span class="badge badge-neutral">Sample Library Content</span>` : ''}
-                  ${activeProtected ? `<span class="badge badge-red">View-Only · No Download · Capture Deterred</span>` : ''}
                 </div>
-                <h2 style="margin:8px 0 2px;font-size:19px;">${esc(activeResource.title)}</h2>
-                <span style="font-size:12.5px;color:var(--cm-text-muted);">By ${esc(activeResource.author)} · ${esc(activeResource.subject)}</span>
-              </div>
-              <div style="display:flex;gap:6px;align-items:center;">
-                <button type="button" class="btn btn-primary btn-sm" id="expand-full-preview-btn">⤢ Full Preview</button>
-                ${(user.role === 'admin' || activeResource.uploaded_by === user.id) && !activeResource.is_sample
-                  ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);" id="del-res-btn">Delete</button>`
-                  : ''}
-              </div>
-            </div>
-
-            ${activeProtected ? `
-              <div class="protected-reader-wrap" id="protected-reader-wrap">
-                <div class="protected-reader-content js-protected-body ${readerVeiled ? 'veiled' : ''}" id="protected-reader-body">
-                  ${activeResource.content_markdown ? renderMarkdownPreview(activeResource.content_markdown) : '<p>View-only protected note.</p>'}
-                </div>
-                <div class="protected-watermark" aria-hidden="true">
-                  PROTECTED · ${esc(user.name)} (${esc(user.email)}) · NO DOWNLOAD
-                </div>
-                <div class="protected-shield js-protected-shield" id="protected-shield-overlay" style="display:${readerVeiled ? 'flex' : 'none'};">
-                  <span class="badge badge-red">Protected Digital Note Hidden</span>
-                  <p id="protected-shield-reason" class="js-protected-reason" style="margin:0;font-size:13.5px;max-width:340px;">${esc(veilReason || 'Window focus changed or screen capture key detected.')}</p>
-                  <button type="button" class="btn btn-primary btn-sm js-resume-protected" id="resume-protected-btn">Resume Protected Reading</button>
-                </div>
-              </div>
-              <div class="card-soft-red" style="font-size:12px;margin-bottom:14px;">
-                <strong>Content Protection Notice:</strong> Downloads, right-click, text copying, and printing are disabled for this note, and focus loss or capture shortcuts obscure the text with a user watermark. Browser protections act as deterrents and cannot block external cameras or OS-level hardware capture.
-              </div>
-            ` : `
-              <div style="background:var(--cm-bg);border-radius:8px;padding:14px;max-height:320px;overflow-y:auto;font-size:14px;margin-bottom:16px;">
-                ${activeResource.content_markdown ? renderMarkdownPreview(activeResource.content_markdown) : '<p>No inline markdown preview. Use Download to open the attached file.</p>'}
-              </div>
-            `}
-
-            <form id="progress-form" class="form-grid" style="border-top:1px solid var(--cm-border);padding-top:14px;">
-              <div class="field">
-                <label for="prog-range">Reading Progress: <span id="prog-val">${activeResource.progress_percent}%</span></label>
-                <input id="prog-range" type="range" min="0" max="100" value="${activeResource.progress_percent}" style="accent-color:var(--cm-blue);" />
-              </div>
-              <div class="field">
-                <label for="prog-note">Study Note</label>
-                <input id="prog-note" class="input" value="${esc(activeResource.last_note || '')}" placeholder="Chapter or page note…" />
-              </div>
-              <button type="submit" class="btn btn-primary btn-sm" style="justify-self:start;">Save Progress</button>
-            </form>
-          `}
-        </section>
-      </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      </section>
     `;
-
-    renderFullPreviewModal();
-
-    if (activeProtected) {
-      const bodyEl = document.getElementById('protected-reader-body');
-      ['contextmenu', 'copy', 'cut', 'dragstart', 'selectstart'].forEach((evt) => {
-        bodyEl?.addEventListener(evt, (e) => {
-          e.preventDefault();
-          if (evt === 'copy' || evt === 'cut') {
-            showToast('Copying is disabled on protected digital notes.', 'error');
-          }
-        });
-      });
-      document.getElementById('resume-protected-btn')?.addEventListener('click', clearVeil);
-      attachProtectionListeners(activeResource);
-    }
 
     document.getElementById('lib-back-home')?.addEventListener('click', () => ctx.navigate('/app'));
     document.getElementById('lib-toggle-upload')?.addEventListener('click', () => {
@@ -607,10 +550,6 @@ export async function renderLibraryPage(container, ctx) {
       searchQuery = '';
       loadLibrary();
     });
-    document.getElementById('lib-bmk-only')?.addEventListener('change', (e) => {
-      bookmarkedOnly = e.target.checked;
-      loadLibrary();
-    });
     document.getElementById('lib-kpi-bmk')?.addEventListener('click', () => {
       bookmarkedOnly = !bookmarkedOnly;
       loadLibrary();
@@ -623,61 +562,30 @@ export async function renderLibraryPage(container, ctx) {
     });
 
     container.querySelectorAll('[data-bmk-id]').forEach((b) => {
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
         const res = await apiFetch(`/api/library/${encodeURIComponent(b.getAttribute('data-bmk-id'))}/bookmark`, { method: 'POST', json: {} });
         showToast(res.bookmarked ? 'Added to bookmarks.' : 'Removed from bookmarks.');
         await loadLibrary();
       });
     });
 
-    container.querySelectorAll('[data-open-res]').forEach((b) => {
-      b.addEventListener('click', () => {
+    container.querySelectorAll('[data-open-res]').forEach((el) => {
+      const openItem = () => {
         readerVeiled = false;
         veilReason = '';
-        isFullPreview = false;
-        activeResource = resources.find((r) => r.id === b.getAttribute('data-open-res')) || null;
+        activeResource = resources.find((r) => r.id === el.getAttribute('data-open-res'))
+          || allResources.find((r) => r.id === el.getAttribute('data-open-res'))
+          || null;
         draw();
+      };
+      el.addEventListener('click', openItem);
+      el.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          openItem();
+        }
       });
-    });
-
-    container.querySelectorAll('[data-full-res]').forEach((b) => {
-      b.addEventListener('click', () => {
-        readerVeiled = false;
-        veilReason = '';
-        isFullPreview = true;
-        activeResource = resources.find((r) => r.id === b.getAttribute('data-full-res')) || null;
-        draw();
-      });
-    });
-
-    document.getElementById('expand-full-preview-btn')?.addEventListener('click', () => {
-      isFullPreview = true;
-      draw();
-    });
-
-    document.getElementById('prog-range')?.addEventListener('input', (e) => {
-      document.getElementById('prog-val').textContent = `${e.target.value}%`;
-    });
-
-    document.getElementById('progress-form')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/progress`, {
-        method: 'PUT',
-        json: {
-          progressPercent: Number(document.getElementById('prog-range').value),
-          lastNote: document.getElementById('prog-note').value,
-        },
-      });
-      showToast('Reading progress saved.');
-      await loadLibrary();
-    });
-
-    document.getElementById('del-res-btn')?.addEventListener('click', async () => {
-      await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}`, { method: 'DELETE' });
-      activeResource = null;
-      isFullPreview = false;
-      showToast('Resource deleted.');
-      await loadLibrary();
     });
 
     if (showUploadModal) openUploadModal();
