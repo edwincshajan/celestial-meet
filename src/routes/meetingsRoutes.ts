@@ -53,20 +53,23 @@ export function verifyParticipantTicket(
 }
 
 export function buildIceConfig(config: AppConfig, identityKey: string) {
-  const iceServers: Array<{ urls: string; username?: string; credential?: string }> = [
+  const iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
     { urls: config.stunUrl },
     { urls: 'stun:stun1.l.google.com:19302' },
     { urls: 'stun:stun2.l.google.com:19302' },
+    { urls: 'stun:stun.cloudflare.com:3478' },
   ];
   const turnConfigured = Boolean(
     config.turnUrl && ((config.turnUsername && config.turnCredential) || config.turnSharedSecret)
   );
   if (config.turnUrl) {
+    const turnUrls = config.turnUrl.split(',').map((u) => u.trim()).filter(Boolean);
+    const urlsField = turnUrls.length === 1 ? turnUrls[0] : turnUrls;
     if (config.turnSharedSecret) {
       const creds = generateEphemeralTurnCredentials(config.turnSharedSecret, identityKey);
-      iceServers.push({ urls: config.turnUrl, username: creds.username, credential: creds.credential });
+      iceServers.push({ urls: urlsField, username: creds.username, credential: creds.credential });
     } else if (config.turnUsername && config.turnCredential) {
-      iceServers.push({ urls: config.turnUrl, username: config.turnUsername, credential: config.turnCredential });
+      iceServers.push({ urls: urlsField, username: config.turnUsername, credential: config.turnCredential });
     }
   }
   const sfuConfigured = Boolean(config.sfuProvider && config.sfuProvider !== 'none' && config.sfuUrl && config.sfuApiKey);

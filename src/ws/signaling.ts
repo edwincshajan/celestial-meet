@@ -197,8 +197,13 @@ export class SignalingHub {
       if (!this.clients.has(client)) return;
       this.clients.delete(client);
       if (client.meetingId && client.participantId) {
-        try { recordAttendanceDeparture(this.db, client.meetingId, client.participantId); } catch { /* ignore */ }
-        this.broadcastToMeeting(client.meetingId, { type: 'peer_offline', participantId: client.participantId });
+        const stillConnected = [...this.clients].some(
+          (c) => c.meetingId === client.meetingId && c.participantId === client.participantId
+        );
+        if (!stillConnected) {
+          try { recordAttendanceDeparture(this.db, client.meetingId, client.participantId); } catch { /* ignore */ }
+          this.broadcastToMeeting(client.meetingId, { type: 'peer_offline', participantId: client.participantId });
+        }
       }
     };
 
@@ -287,6 +292,19 @@ export class SignalingHub {
         displayName: client.displayName,
         body: trimmed,
         sentAt: new Date().toISOString(),
+      });
+      return;
+    }
+
+    if (type === 'meeting_reaction') {
+      const emoji = typeof msg.emoji === 'string' ? msg.emoji.trim().slice(0, 8) : '';
+      const handRaised = typeof msg.handRaised === 'boolean' ? msg.handRaised : undefined;
+      this.broadcastToMeeting(client.meetingId, {
+        type: 'meeting_reaction',
+        participantId: client.participantId,
+        displayName: client.displayName,
+        emoji,
+        handRaised,
       });
       return;
     }
