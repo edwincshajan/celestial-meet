@@ -673,6 +673,7 @@ export async function renderMailPage(container, ctx) {
   let box = 'inbox';
   let messages = [];
   let dir = [];
+  let contacts = [];
   let selectedId = null;
   let mailQuery = '';
   let composeOpen = false;
@@ -681,8 +682,9 @@ export async function renderMailPage(container, ctx) {
 
   async function load() {
     const [mData, uData] = await Promise.all([apiFetch(`/api/mail?box=${box}`), apiFetch('/api/auth/users-directory')]);
-    messages = mData.messages;
-    dir = uData.users;
+    messages = mData.messages || [];
+    dir = uData.users || [];
+    contacts = (mData.contacts && mData.contacts.length) ? mData.contacts : dir;
     if (!selectedId || !messages.some((m) => m.id === selectedId)) {
       selectedId = messages[0]?.id || null;
     }
@@ -777,8 +779,8 @@ export async function renderMailPage(container, ctx) {
 
             <div class="mail-rail-contacts">
               <div class="mail-rail-label">Quick Message</div>
-              ${dir.slice(0, 6).map((u) => `
-                <button type="button" class="mail-contact-chip" data-compose-to="${esc(u.email)}">
+              ${contacts.slice(0, 6).map((u) => `
+                <button type="button" class="mail-contact-chip" data-compose-to="${esc(u.email)}" title="${esc(u.email)}">
                   <span class="mail-item-avatar" style="width:24px;height:24px;font-size:10px;margin-top:0;background:${avatarBgFor(u.name)};">${esc(initials(u.name))}</span>
                   <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.name)}</span>
                 </button>
@@ -828,11 +830,25 @@ export async function renderMailPage(container, ctx) {
                   <button type="button" class="btn btn-ghost btn-sm" id="mail-discard-compose">Discard</button>
                 </div>
                 <form id="mail-compose-form" class="mail-compose-form">
-                  <div class="mail-compose-field-row">
+                  <div class="mail-compose-field-row mail-compose-to-row">
                     <label for="mail-to">To</label>
-                    <select id="mail-to" class="mail-compose-control">
-                      ${dir.map((u) => `<option value="${esc(u.email)}" ${replyDraft?.toEmail === u.email ? 'selected' : ''}>${esc(u.name)} (${esc(u.role)}) — ${esc(u.email)}</option>`).join('')}
-                    </select>
+                    <div class="mail-to-wrap">
+                      <input
+                        id="mail-to"
+                        type="text"
+                        inputmode="email"
+                        class="mail-compose-control"
+                        required
+                        autocomplete="off"
+                        spellcheck="false"
+                        value="${esc(replyDraft?.toEmail || '')}"
+                        placeholder="Type any email address (e.g. name@example.com) or select saved…"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="mail-to-suggestions"
+                      />
+                      <div id="mail-to-suggestions" class="mail-autocomplete-menu" role="listbox" hidden></div>
+                    </div>
                   </div>
                   <div class="mail-compose-field-row">
                     <label for="mail-sub">Subject</label>
@@ -871,7 +887,7 @@ export async function renderMailPage(container, ctx) {
                       <strong>${esc(activeMsg.other_name)}</strong>
                       <span class="mail-reader-email">&lt;${esc(activeMsg.other_email)}&gt;</span>
                     </div>
-                    <div class="mail-reader-timestamp">${box === 'sent' ? 'To recipient · Sent' : 'From sender · Received'} · ${esc(formatDateTime(activeMsg.created_at))}</div>
+                    <div class="mail-reader-timestamp">${box === 'sent' ? (activeMsg.is_external ? 'To external email · Saved in Sent' : 'To recipient · Sent') : 'From sender · Received'} · ${esc(formatDateTime(activeMsg.created_at))}</div>
                   </div>
                 </div>
               </div>
@@ -917,20 +933,102 @@ export async function renderMailPage(container, ctx) {
     document.getElementById('mail-discard-compose')?.addEventListener('click', closeCompose);
     document.getElementById('cancel-mail-modal')?.addEventListener('click', closeCompose);
 
+    const toInput = document.getElementById('mail-to');
+    const toMenu = document.getElementById('mail-to-suggestions');
+    if (toInput && toMenu) {
+      let activeIdx = -1;
+      let filtered = [];
+
+      const closeMenu = () => {
+        toMenu.hidden = true;
+        toInput.setAttribute('aria-expanded', 'false');
+        activeIdx = -1;
+      };
+
+      const pickContact = (email) => {
+        toInput.value = email;
+        closeMenu();
+        const subInput = document.getElementById('mail-sub');
+        if (subInput && !subInput.value.trim()) subInput.focus();
+      };
+
+      const renderMenu = () => {
+        const q = toInput.value.trim().toLowerCase();
+        filtered = contacts
+          .filter((c) => !q || c.email.toLowerCase().includes(q) || String(c.name || '').toLowerCase().includes(q))
+          .slice(0, 8);
+        if (q && filtered.length === 1 && filtered[0].email.toLowerCase() === q) {
+          closeMenu();
+          return;
+        }
+        if (!filtered.length) {
+          closeMenu();
+          return;
+        }
+        if (activeIdx >= filtered.length) activeIdx = 0;
+        toMenu.innerHTML = filtered.map((c, idx) => `
+          <button type="button" class="mail-autocomplete-item ${idx === activeIdx ? 'active' : ''}" role="option" aria-selected="${idx === activeIdx ? 'true' : 'false'}" data-pick-email="${esc(c.email)}">
+            <span class="mail-item-avatar" style="width:28px;height:28px;font-size:11px;margin-top:0;background:${avatarBgFor(c.name || c.email)};">${esc(initials(c.name || c.email))}</span>
+            <span class="mail-autocomplete-meta">
+              <strong>${esc(c.name && c.name !== c.email ? c.name : c.email)}</strong>
+              <span>${esc(c.email)}</span>
+            </span>
+            <span class="mail-autocomplete-tag">${esc(c.source === 'saved' && c.role === 'saved contact' ? 'Saved' : (c.role || 'Contact'))}</span>
+          </button>
+        `).join('');
+        toMenu.hidden = false;
+        toInput.setAttribute('aria-expanded', 'true');
+        toMenu.querySelectorAll('[data-pick-email]').forEach((item) => {
+          item.addEventListener('mousedown', (ev) => {
+            ev.preventDefault();
+            pickContact(item.getAttribute('data-pick-email'));
+          });
+        });
+      };
+
+      toInput.addEventListener('focus', renderMenu);
+      toInput.addEventListener('input', () => {
+        activeIdx = 0;
+        renderMenu();
+      });
+      toInput.addEventListener('keydown', (ev) => {
+        if (toMenu.hidden || !filtered.length) return;
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          activeIdx = (activeIdx + 1) % filtered.length;
+          renderMenu();
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          activeIdx = (activeIdx <= 0 ? filtered.length - 1 : activeIdx - 1);
+          renderMenu();
+        } else if (ev.key === 'Enter' && activeIdx >= 0 && filtered[activeIdx]) {
+          ev.preventDefault();
+          pickContact(filtered[activeIdx].email);
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeMenu();
+        }
+      });
+      toInput.addEventListener('blur', () => {
+        setTimeout(closeMenu, 120);
+      });
+    }
+
     document.getElementById('mail-compose-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        await apiFetch('/api/mail', {
+        const recipientEmail = document.getElementById('mail-to').value.trim();
+        const result = await apiFetch('/api/mail', {
           method: 'POST',
           json: {
-            recipientEmail: document.getElementById('mail-to').value,
+            recipientEmail,
             subject: document.getElementById('mail-sub').value,
             body: document.getElementById('mail-body').value,
           },
         });
         composeOpen = false;
         replyDraft = null;
-        showToast('Message sent!');
+        showToast(result.deliveryMode === 'external_saved' ? `Saved to Sent for ${recipientEmail}` : 'Message sent!');
         box = 'sent';
         await load();
       } catch (err) {

@@ -16,6 +16,83 @@ import {
 import type { PrivateObjectStorage } from '../storage/objectStorage.ts';
 import { getClientIp, readBodyBuffer, readJsonBody, sendJson } from './httpUtils.ts';
 
+function parseRecipientInput(
+  rawRecipient: unknown,
+  explicitName?: string
+): { email: string; displayName: string } {
+  const raw = requireString(rawRecipient, 'recipientEmail', { min: 5, max: 240 });
+  const angleMatch = raw.match(/^(.*?)<([^<>]+)>$/);
+  if (angleMatch) {
+    const label = angleMatch[1].replace(/^["'\s]+|["'\s]+$/g, '');
+    return {
+      email: requireEmail(angleMatch[2], 'recipientEmail'),
+      displayName: explicitName || label,
+    };
+  }
+  return {
+    email: requireEmail(raw, 'recipientEmail'),
+    displayName: explicitName || '',
+  };
+}
+
+function listUserMailContacts(db: DatabaseSync, userId: string): Array<{
+  email: string;
+  name: string;
+  role: string;
+  source: 'saved' | 'directory';
+}> {
+  const savedRows = db.prepare(`
+    SELECT c.email, c.display_name, u.name as user_name, u.role as user_role
+    FROM mail_contacts c
+    LEFT JOIN users u ON LOWER(u.email) = LOWER(c.email) AND u.is_active = 1
+    WHERE c.owner_user_id = ?
+    ORDER BY c.last_used_at DESC
+    LIMIT 60
+  `).all(userId) as Array<{
+    email: string;
+    display_name: string;
+    user_name: string | null;
+    user_role: string | null;
+  }>;
+
+  const dirRows = db.prepare(`
+    SELECT email, name, role
+    FROM users
+    WHERE is_active = 1
+    ORDER BY name ASC
+    LIMIT 100
+  `).all() as Array<{ email: string; name: string; role: string }>;
+
+  const seen = new Set<string>();
+  const contacts: Array<{ email: string; name: string; role: string; source: 'saved' | 'directory' }> = [];
+
+  for (const row of savedRows) {
+    const email = row.email.toLowerCase();
+    if (seen.has(email)) continue;
+    seen.add(email);
+    contacts.push({
+      email,
+      name: row.user_name || row.display_name || email,
+      role: row.user_role || 'saved contact',
+      source: 'saved',
+    });
+  }
+
+  for (const u of dirRows) {
+    const email = u.email.toLowerCase();
+    if (seen.has(email)) continue;
+    seen.add(email);
+    contacts.push({
+      email,
+      name: u.name,
+      role: u.role,
+      source: 'directory',
+    });
+  }
+
+  return contacts;
+}
+
 export async function handleSuiteRoutes(
   req: IncomingMessage,
   res: ServerResponse,
@@ -236,40 +313,77 @@ export async function handleSuiteRoutes(
   }
 
   // --- MAIL ---
+  if (path === '/api/mail/contacts' && method === 'GET') {
+    const session = requireAuth(db, req);
+    const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+    const allContacts = listUserMailContacts(db, session.user_id);
+    const contacts = q
+      ? allContacts.filter((c) => c.email.includes(q) || c.name.toLowerCase().includes(q))
+      : allContacts;
+    sendJson(res, 200, { contacts });
+    return true;
+  }
+
   if (path === '/api/mail' && method === 'GET') {
     const session = requireAuth(db, req);
     const box = url.searchParams.get('box') || 'inbox';
     const messages = box === 'sent'
       ? db.prepare(`
-          SELECT m.*, u.name as other_name, u.email as other_email
-          FROM mail_messages m JOIN users u ON u.id = m.recipient_id
-          WHERE m.sender_id = ? ORDER BY m.created_at DESC
+          SELECT m.*,
+            COALESCE(u.name, NULLIF(m.recipient_name, ''), m.recipient_email) as other_name,
+            COALESCE(u.email, m.recipient_email) as other_email,
+            CASE WHEN m.recipient_id IS NULL THEN 1 ELSE 0 END as is_external
+          FROM mail_messages m
+          LEFT JOIN users u ON u.id = m.recipient_id
+          WHERE m.sender_id = ?
+          ORDER BY m.created_at DESC
         `).all(session.user_id)
       : db.prepare(`
-          SELECT m.*, u.name as other_name, u.email as other_email
+          SELECT m.*, u.name as other_name, u.email as other_email, 0 as is_external
           FROM mail_messages m JOIN users u ON u.id = m.sender_id
           WHERE m.recipient_id = ? AND m.is_archived = ?
           ORDER BY m.created_at DESC
         `).all(session.user_id, box === 'archived' ? 1 : 0);
-    sendJson(res, 200, { messages });
+    const contacts = listUserMailContacts(db, session.user_id);
+    sendJson(res, 200, { messages, contacts });
     return true;
   }
 
   if (path === '/api/mail' && method === 'POST') {
     const session = requireAuth(db, req);
     const body = await readJsonBody(req);
-    const recipientEmail = requireEmail(body.recipientEmail, 'recipientEmail');
+    const explicitName = optionalString(body.recipientName, 'recipientName', 120);
+    const parsedRecipient = parseRecipientInput(body.recipientEmail, explicitName);
+    const recipientEmail = parsedRecipient.email;
     const subject = requireString(body.subject, 'subject', { min: 1, max: 180 });
     const text = requireString(body.body, 'body', { min: 1, max: 8000 });
-    const recipient = db.prepare('SELECT id, name, email FROM users WHERE email = ? AND is_active = 1').get(recipientEmail) as { id: string; name: string; email: string } | undefined;
-    if (!recipient) throw new HttpError(404, 'RECIPIENT_NOT_FOUND', 'No active platform user found with that email.');
+    const recipient = db.prepare('SELECT id, name, email FROM users WHERE LOWER(email) = ? AND is_active = 1').get(recipientEmail) as
+      | { id: string; name: string; email: string }
+      | undefined;
 
+    const resolvedName = recipient?.name || parsedRecipient.displayName || recipientEmail;
     const id = newId('mail');
-    db.prepare('INSERT INTO mail_messages (id, sender_id, recipient_id, subject, body) VALUES (?, ?, ?, ?, ?)').run(
-      id, session.user_id, recipient.id, subject, text
-    );
+
+    withTransaction(db, () => {
+      db.prepare(`
+        INSERT INTO mail_messages (id, sender_id, recipient_id, recipient_email, recipient_name, subject, body)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(id, session.user_id, recipient?.id || null, recipientEmail, resolvedName, subject, text);
+
+      db.prepare(`
+        INSERT INTO mail_contacts (id, owner_user_id, email, display_name, last_used_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(owner_user_id, email) DO UPDATE SET
+          display_name = CASE WHEN excluded.display_name != '' THEN excluded.display_name ELSE mail_contacts.display_name END,
+          last_used_at = datetime('now')
+      `).run(newId('mc'), session.user_id, recipientEmail, resolvedName);
+    });
+
     const message = db.prepare('SELECT * FROM mail_messages WHERE id = ?').get(id);
-    sendJson(res, 201, { message });
+    sendJson(res, 201, {
+      message,
+      deliveryMode: recipient ? 'internal' : 'external_saved',
+    });
     return true;
   }
 

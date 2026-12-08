@@ -599,4 +599,38 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     });
     assert.equal(ownDel.status, 200);
   });
+
+  it('sends mail to any typed email address and saves contacts for autocomplete', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const sendExternal = await reqJson('/api/mail', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        recipientEmail: 'Dr. Guest <guest.speaker@stanford.edu>',
+        subject: 'Guest Lecture Invitation',
+        body: 'Welcome to join CS 301 this Friday.',
+      },
+    });
+    assert.equal(sendExternal.status, 201);
+    assert.equal(sendExternal.data.deliveryMode, 'external_saved');
+
+    const sentRes = await reqJson('/api/mail?box=sent', { cookie: instCookie });
+    assert.equal(sentRes.status, 200);
+    const extMsg = sentRes.data.messages.find((m: { other_email: string }) => m.other_email === 'guest.speaker@stanford.edu');
+    assert.ok(extMsg);
+    assert.equal(extMsg.other_name, 'Dr. Guest');
+    assert.ok(sentRes.data.contacts.some((c: { email: string; source: string }) => c.email === 'guest.speaker@stanford.edu' && c.source === 'saved'));
+
+    const contactsRes = await reqJson('/api/mail/contacts?q=stanford', { cookie: instCookie });
+    assert.equal(contactsRes.status, 200);
+    assert.equal(contactsRes.data.contacts.length, 1);
+    assert.equal(contactsRes.data.contacts[0].email, 'guest.speaker@stanford.edu');
+  });
 });
