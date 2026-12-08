@@ -27,7 +27,7 @@ export function renderProfilePage(container, ctx) {
     { path: '/app/attendance', label: 'Attendance Tracker', sub: 'Live check-ins & roll call', icon: 'attendance', tone: 'blue' },
     { path: '/app/library', label: 'Digital Library', sub: 'Books, guides & protected notes', icon: 'library', tone: 'blue' },
     { path: '/app/mail', label: 'Inbox & Mail', sub: 'Course notices & announcements', icon: 'mail', tone: 'black' },
-    { path: '/app/scheduler', label: 'Booking Scheduler', sub: '1:1 appointments & office hours', icon: 'scheduler', tone: 'blue' },
+    { path: '/app/scheduler', label: 'Schedule', sub: '1:1 appointments & office hours', icon: 'scheduler', tone: 'blue' },
     { path: '/app/videos', label: 'Video Channels', sub: 'Curated lecture replays', icon: 'videos', tone: 'black' },
     ...(isStaff ? [{ path: '/app/visitors', label: 'Visitor Passes', sub: 'Campus guest pass check-ins', icon: 'visitors', tone: 'black' }] : []),
     ...(user.role === 'admin' ? [{ path: '/app/admin', label: 'Admin Console', sub: 'Users, SSO setup & diagnostics', icon: 'admin', tone: 'red' }] : []),
@@ -114,7 +114,7 @@ export function renderProfilePage(container, ctx) {
           <div style="min-width:0;flex:1;">
             <h2 style="margin:0 0 2px;font-size:21px;font-weight:800;color:var(--cm-black);">Hi, ${esc(firstName)}</h2>
             <div style="font-size:13px;color:var(--cm-text-muted);margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;">${esc(user.email)}</div>
-            <button type="button" class="btn btn-dark btn-sm cm-pill-btn" id="prof-edit-btn">Edit Profile</button>
+            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="prof-edit-btn">Edit Profile</button>
           </div>
         </div>
 

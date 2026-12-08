@@ -633,4 +633,45 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     assert.equal(contactsRes.data.contacts.length, 1);
     assert.equal(contactsRes.data.contacts[0].email, 'guest.speaker@stanford.edu');
   });
+
+  it('supports WhatsApp/Telegram-style chat audio, video, and file attachments', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const audioPayload = Buffer.from('FAKE_WEBM_AUDIO_BYTES_123456');
+    const upRes = await fetch(
+      `${baseUrl}/api/chat/channels/ch_cs301/attachments?kind=audio&fileName=voice_test.webm&caption=Audio%20test`,
+      {
+        method: 'POST',
+        headers: {
+          Cookie: instCookie,
+          'x-csrf-token': instCsrf,
+          'Content-Type': 'audio/webm',
+        },
+        body: audioPayload,
+      }
+    );
+    assert.equal(upRes.status, 201);
+    const uploaded = await upRes.json();
+    assert.equal(uploaded.message.attachment_kind, 'audio');
+    assert.equal(uploaded.message.attachment_name, 'voice_test.webm');
+
+    const streamRes = await fetch(`${baseUrl}/api/chat/attachments/${uploaded.message.id}`, {
+      headers: { Cookie: instCookie, Range: 'bytes=0-9' },
+    });
+    assert.equal(streamRes.status, 206);
+    const chunk = Buffer.from(await streamRes.arrayBuffer());
+    assert.equal(chunk.toString(), 'FAKE_WEBM_');
+
+    const delRes = await reqJson(`/api/chat/messages/${uploaded.message.id}`, {
+      method: 'DELETE',
+      cookie: instCookie,
+      csrf: instCsrf,
+    });
+    assert.equal(delRes.status, 200);
+  });
 });

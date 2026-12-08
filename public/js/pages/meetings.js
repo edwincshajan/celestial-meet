@@ -676,9 +676,9 @@ export async function renderMeetingsPage(container, ctx) {
                         <div class="cm-visual-bar-title">${esc(m.title)}</div>
                         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;">
                           <div style="display:flex;gap:4px;">
-                            <button type="button" class="btn btn-ghost btn-sm" style="color:#CFD5E2;padding:3px 7px;font-size:11px;" data-copy-code="${esc(m.room_code)}">Code</button>
-                            ${canManage ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#93C5FD;padding:3px 7px;font-size:11px;" data-copy-invite="${esc(m.id)}">Invite</button>` : ''}
-                            ${canManage ? `<button type="button" class="btn btn-ghost btn-sm" style="color:#CFD5E2;padding:3px 7px;font-size:11px;" data-edit-mtg="${esc(m.id)}">Settings</button>` : ''}
+                            <button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-text-muted);padding:3px 7px;font-size:11px;" data-copy-code="${esc(m.room_code)}">Code</button>
+                            ${canManage ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-blue);padding:3px 7px;font-size:11px;" data-copy-invite="${esc(m.id)}">Invite</button>` : ''}
+                            ${canManage ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-text-muted);padding:3px 7px;font-size:11px;" data-edit-mtg="${esc(m.id)}">Settings</button>` : ''}
                           </div>
                           <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:4px 12px;font-size:11.5px;" data-enter-room="${esc(m.id)}">${isLive ? 'Join' : 'Start'}</button>
                         </div>

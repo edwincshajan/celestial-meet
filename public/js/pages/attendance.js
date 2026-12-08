@@ -40,16 +40,16 @@ export async function renderAttendancePage(container, ctx) {
     if (!isStaff) {
       const checkedInIds = new Set((data.records || []).filter((r) => r.status === 'present' || r.status === 'late').map((r) => r.meeting_id));
       container.innerHTML = `
-        <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-blue);">
+        <header class="cm-home-top" style="margin-bottom:18px;">
           <div>
             <span class="badge badge-blue">LEARNER ATTENDANCE RECORD</span>
-            <h1 style="margin:8px 0 4px;">My Online Attendance</h1>
-            <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Automatic meeting join check-ins, live session check-in, and participation duration history.</p>
+            <h1 style="margin:6px 0 2px;">My Online Attendance</h1>
+            <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Automatic meeting join check-ins, live session check-in, and participation duration history.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-primary btn-sm" id="att-go-meetings">Open Meetings Hub</button>
+            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="att-go-meetings">Open Meetings Hub</button>
           </div>
-        </div>
+        </header>
 
         <div class="stats-grid" style="margin-bottom:18px;">
           <div class="stat-card">
@@ -89,7 +89,7 @@ export async function renderAttendancePage(container, ctx) {
                       <button type="button" class="btn ${isChecked ? 'btn-secondary' : 'btn-primary'} btn-sm" data-self-checkin="${esc(m.id)}">
                         ${isChecked ? '✓ Checked In' : 'Check In Now'}
                       </button>
-                      <button type="button" class="btn btn-dark btn-sm" data-enter-room="${esc(m.id)}">Enter Room</button>
+                      <button type="button" class="btn btn-primary btn-sm cm-pill-btn" data-enter-room="${esc(m.id)}">Enter Room</button>
                     </div>
                   </div>
                 `;
@@ -164,19 +164,17 @@ export async function renderAttendancePage(container, ctx) {
 
     const activeMeeting = (data.meetings || []).find((m) => String(m.id) === String(selectedMeetingId));
     container.innerHTML = `
-      <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-blue);">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;width:100%;">
-          <div>
-            <span class="badge badge-blue">LIVE ROLL CALL &amp; DURATION LOGS</span>
-            <h1 style="margin:8px 0 4px;">Online Attendance Tracker</h1>
-            <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Automatic WebRTC room join/leave tracking with instant roll-call overrides and CSV reports.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            ${activeMeeting ? `<a class="btn btn-secondary btn-sm" id="att-export-csv-btn" href="/api/attendance/export?meetingId=${encodeURIComponent(activeMeeting.id)}">Export CSV</a>` : ''}
-            ${activeMeeting ? `<button type="button" class="btn btn-primary btn-sm" id="att-sync-roster-btn">Sync Class Roster</button>` : ''}
-          </div>
+      <header class="cm-home-top" style="margin-bottom:18px;">
+        <div>
+          <span class="badge badge-blue">LIVE ROLL CALL &amp; DURATION LOGS</span>
+          <h1 style="margin:6px 0 2px;">Online Attendance Tracker</h1>
+          <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Automatic WebRTC room join/leave tracking with instant roll-call overrides and CSV reports.</p>
         </div>
-      </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          ${activeMeeting ? `<a class="btn btn-secondary btn-sm cm-pill-btn" id="att-export-csv-btn" href="/api/attendance/export?meetingId=${encodeURIComponent(activeMeeting.id)}">Export CSV</a>` : ''}
+          ${activeMeeting ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="att-sync-roster-btn">Sync Class Roster</button>` : ''}
+        </div>
+      </header>
 
       <div class="stats-grid" style="margin-bottom:18px;">
         <div class="stat-card">
@@ -246,7 +244,7 @@ export async function renderAttendancePage(container, ctx) {
       <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
           <h2 style="margin:0;font-size:17px;">Session Roster (${filteredRecords.length})</h2>
-          ${activeMeeting ? `<button type="button" class="btn btn-dark btn-sm" id="att-open-room-btn">Open Room (${esc(activeMeeting.room_code)})</button>` : ''}
+          ${activeMeeting ? `<button type="button" class="btn btn-secondary btn-sm" id="att-open-room-btn">Open Room (${esc(activeMeeting.room_code)})</button>` : ''}
         </div>
         ${filteredRecords.length === 0 ? `<div class="empty-state">No attendance rows match this filter. Click Sync Class Roster or add an attendee above.</div>` : `
           <div class="table-scroll-wrap">

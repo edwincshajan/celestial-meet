@@ -70,7 +70,7 @@ export async function renderDashboardPage(container, ctx) {
         title: 'Team Chat',
         sub: 'Channels & direct messages',
         icon: 'chat',
-        tone: 'tone-black',
+        tone: 'tone-soft',
         badge: 'CHAT',
         badgeCls: 'badge-blue',
         action: 'route:/app/chat',
@@ -116,7 +116,7 @@ export async function renderDashboardPage(container, ctx) {
             Share Link
           </button>
           ${user.role === 'admin' ? `
-            <button type="button" class="btn btn-dark btn-sm cm-pill-btn" style="padding:7px 14px;" id="dash-admin-diag">Admin</button>
+            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:7px 14px;" id="dash-admin-diag">Admin</button>
           ` : ''}
           <button type="button" class="cm-icon-circle-btn" data-goto="/app/mail" aria-label="Notifications and Inbox" title="Inbox (${data.unreadMailCount} unread)">
             ${renderIcon('bell', 18)}
@@ -258,7 +258,7 @@ export async function renderDashboardPage(container, ctx) {
               </div>
               <form id="dash-quick-exam-form" class="cm-search-row" style="margin-bottom:12px;">
                 <input id="dash-quick-exam-code" class="cm-pill-input" style="height:42px;text-transform:uppercase;" placeholder="Enter exam key (e.g. CM-401SEC)" aria-label="Exam key" required />
-                <button type="submit" class="btn btn-dark btn-sm cm-pill-btn" style="height:42px;padding:0 18px;">Launch</button>
+                <button type="submit" class="btn btn-primary btn-sm cm-pill-btn" style="height:42px;padding:0 18px;">Launch</button>
               </form>
               ${filteredExams.length === 0 ? `<div class="empty-state">No published exams available.</div>` : `
                 <div class="list-stack">

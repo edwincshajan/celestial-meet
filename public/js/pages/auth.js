@@ -117,11 +117,11 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
   function draw() {
     const isSignIn = activeMode === 'signin';
     root.innerHTML = `
-      <header class="landing-header">
+      <header class="landing-header auth-top-header">
         <div class="landing-header-inner">
-          <a href="/" id="auth-home-link" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
+          <a href="/" id="auth-home-link" style="text-decoration:none;">${renderLogo({ darkBg: false })}</a>
           <div style="display:flex;align-items:center;gap:10px;">
-            <button type="button" class="btn btn-ghost btn-sm" style="color:#E5E9F0;border:1px solid var(--cm-black-border);white-space:nowrap;flex-shrink:0;" id="auth-back-btn">← Home</button>
+            <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="white-space:nowrap;flex-shrink:0;" id="auth-back-btn">← Home</button>
           </div>
         </div>
       </header>
@@ -168,7 +168,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                   <div class="form-row">
                     <div class="field">
                       <label for="auth-role" style="padding-left:6px;">Account Role</label>
-                      <select id="auth-role" class="select" style="height:46px;border-radius:999px;border:1.5px solid #1E2534;padding:0 16px;">
+                      <select id="auth-role" class="select" style="height:46px;border-radius:999px;border:1.5px solid var(--cm-border-strong);padding:0 16px;">
                         <option value="learner">Learner</option>
                         <option value="instructor">Instructor</option>
                       </select>
@@ -229,13 +229,13 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="badge badge-blue">CONNECT. LEARN. ACHIEVE.</span>
-                <span style="font-size:11.5px;color:#9CA4B5;font-weight:600;">Instant Access</span>
+                <span style="font-size:11.5px;color:var(--cm-blue);font-weight:700;">Instant Access</span>
               </div>
-              <h2 style="margin:14px 0 6px;font-size:21px;color:#FFFFFF;letter-spacing:-0.015em;">
+              <h2 style="margin:14px 0 6px;font-size:21px;color:var(--cm-text);letter-spacing:-0.015em;">
                 One calm hub for live classes, chat, exams &amp; notes
               </h2>
-              <p style="margin:0;color:#AEB6C4;font-size:13.5px;line-height:1.55;">
-                Sign in with your account above or tap any demo role below to explore Celestial Meet right away.
+              <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;line-height:1.55;">
+                Sign in with your account or tap any demo role below to explore Celestial Meet right away.
               </p>
 
               <div class="auth-feature-grid">
@@ -248,27 +248,27 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
 
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <strong style="font-size:13px;text-transform:uppercase;letter-spacing:0.06em;color:#D2D6E0;">One-Click Demo Role Login</strong>
-                <span style="font-size:11.5px;color:#9CA4B5;">Live API Auth</span>
+                <strong style="font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--cm-text-muted);">One-Click Demo Role Login</strong>
+                <span style="font-size:11.5px;color:var(--cm-blue);font-weight:600;">Live API Auth</span>
               </div>
               <div class="list-stack" style="gap:9px;">
                 <button type="button" class="auth-demo-row" data-demo-email="learner@celestialmeet.edu" data-demo-pass="LearnerPass!2026">
                   <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="auth-demo-avatar" style="background:var(--cm-red);">MP</span>
+                    <span class="auth-demo-avatar" style="background:var(--cm-blue);">MP</span>
                     <div style="min-width:0;">
                       <strong style="display:block;font-size:14px;">Maya Patel · Learner</strong>
-                      <span style="font-size:12px;color:#9CA4B5;display:block;overflow:hidden;text-overflow:ellipsis;">learner@celestialmeet.edu</span>
+                      <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">learner@celestialmeet.edu</span>
                     </div>
                   </div>
-                  <span class="badge badge-neutral" style="background:#232634;color:#E5E9F0;">Sign In →</span>
+                  <span class="badge badge-blue">Sign In →</span>
                 </button>
 
                 <button type="button" class="auth-demo-row" data-demo-email="instructor@celestialmeet.edu" data-demo-pass="InstructorPass!2026">
                   <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="auth-demo-avatar" style="background:var(--cm-blue);">MC</span>
+                    <span class="auth-demo-avatar" style="background:#0F4CD4;">MC</span>
                     <div style="min-width:0;">
                       <strong style="display:block;font-size:14px;">Dr. Marcus Chen · Instructor</strong>
-                      <span style="font-size:12px;color:#9CA4B5;display:block;overflow:hidden;text-overflow:ellipsis;">instructor@celestialmeet.edu</span>
+                      <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">instructor@celestialmeet.edu</span>
                     </div>
                   </div>
                   <span class="badge badge-blue">Sign In →</span>
@@ -276,10 +276,10 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
 
                 <button type="button" class="auth-demo-row" data-demo-email="admin@celestialmeet.edu" data-demo-pass="AdminPass!2026">
                   <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="auth-demo-avatar" style="background:#334155;">EV</span>
+                    <span class="auth-demo-avatar" style="background:#1E40AF;">EV</span>
                     <div style="min-width:0;">
                       <strong style="display:block;font-size:14px;">Elena Vance · Administrator</strong>
-                      <span style="font-size:12px;color:#9CA4B5;display:block;overflow:hidden;text-overflow:ellipsis;">admin@celestialmeet.edu</span>
+                      <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">admin@celestialmeet.edu</span>
                     </div>
                   </div>
                   <span class="badge badge-red">Sign In →</span>
@@ -290,10 +290,10 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
             <div class="auth-guest-box">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
                 <div>
-                  <strong style="font-size:13.5px;display:block;">Joining as a Meeting Guest?</strong>
-                  <span style="font-size:12px;color:#AEB6C4;">Test guest invite access without signing in.</span>
+                  <strong style="font-size:13.5px;display:block;color:var(--cm-text);">Joining as a Meeting Guest?</strong>
+                  <span style="font-size:12px;color:var(--cm-text-muted);">Test guest invite access without signing in.</span>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm" id="demo-guest-join-btn">Open Guest Invite →</button>
+                <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="demo-guest-join-btn">Open Guest Invite →</button>
               </div>
             </div>
           </aside>

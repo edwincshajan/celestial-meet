@@ -18,9 +18,19 @@ export async function renderChatPage(container, ctx) {
   let msgSearchOpen = false;
   let msgSearchQuery = '';
   let emojiOpen = false;
+  let attachMenuOpen = false;
   let newChatOpen = false;
   let infoOpen = false;
   let replyTarget = null;
+  let pendingAttachment = null; // { file, kind }
+  let isUploadingMedia = false;
+  let mediaRecorder = null;
+  let recordStream = null;
+  let recordChunks = [];
+  let recordTimer = null;
+  let recordStartedAt = 0;
+  let isRecordingVoice = false;
+  let recordSeconds = 0;
   let typingUser = '';
   let typingClearTimer = null;
   let lastTypingSentAt = 0;
@@ -30,6 +40,62 @@ export async function renderChatPage(container, ctx) {
 
   const TG_REACTIONS = ['👍', '❤️', '😂', '🎉', '🔥', '🙏'];
   const QUICK_PALETTE = ['👍', '❤️', '😂', '🎉', '🔥', '👏', '✅', '🙏', '💡', '👋'];
+
+  function stopVoiceRecorder(discard = true) {
+    if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
+    isRecordingVoice = false;
+    recordSeconds = 0;
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      try {
+        if (discard) mediaRecorder.onstop = null;
+        mediaRecorder.stop();
+      } catch { /* ignore */ }
+    }
+    if (recordStream) {
+      recordStream.getTracks().forEach((t) => { try { t.stop(); } catch { /* ignore */ } });
+      recordStream = null;
+    }
+    mediaRecorder = null;
+    if (discard) recordChunks = [];
+  }
+
+  function inferKindFromFile(file) {
+    const t = String(file?.type || '').toLowerCase();
+    if (t.startsWith('audio/')) return 'audio';
+    if (t.startsWith('video/')) return 'video';
+    if (t.startsWith('image/')) return 'image';
+    return 'file';
+  }
+
+  async function uploadChatAttachment(file, kind, captionText = '') {
+    if (!activeId || !file) return;
+    isUploadingMedia = true;
+    draw();
+    try {
+      const qs = new URLSearchParams({
+        kind: kind || inferKindFromFile(file),
+        fileName: file.name || `media_${Date.now()}`,
+      });
+      if (captionText.trim()) qs.set('caption', captionText.trim());
+      if (replyTarget?.id) qs.set('replyToId', replyTarget.id);
+      const sent = await apiFetch(`/api/chat/channels/${encodeURIComponent(activeId)}/attachments?${qs.toString()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file,
+      });
+      pendingAttachment = null;
+      replyTarget = null;
+      emojiOpen = false;
+      attachMenuOpen = false;
+      recordMessageArrival(sent.message);
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      isUploadingMedia = false;
+      draw();
+      document.getElementById('chat-body-input')?.focus();
+    }
+  }
 
   const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${wsProto}//${window.location.host}/ws/suite?topic=${encodeURIComponent('chat:' + (activeId || ''))}`);
@@ -48,6 +114,7 @@ export async function renderChatPage(container, ctx) {
   };
 
   window.__cmRoomCleanup = () => {
+    stopVoiceRecorder(true);
     if (typingClearTimer) clearTimeout(typingClearTimer);
     try { ws.close(); } catch { /* ignore */ }
     window.__cmRoomCleanup = null;
@@ -241,6 +308,48 @@ export async function renderChatPage(container, ctx) {
         } catch { /* ignore */ }
       }
 
+      const attUrl = m.attachment_kind ? `/api/chat/attachments/${encodeURIComponent(m.id)}` : '';
+      let mediaBlock = '';
+      if (m.attachment_kind === 'audio') {
+        mediaBlock = `
+          <div class="tg-media-audio">
+            <audio controls preload="metadata" src="${attUrl}"></audio>
+            <div class="tg-media-caption-meta">
+              <span>${esc(m.attachment_name || 'Voice message')}</span>
+              <span>${formatBytes(m.attachment_size || 0)}</span>
+            </div>
+          </div>
+        `;
+      } else if (m.attachment_kind === 'video') {
+        mediaBlock = `
+          <div class="tg-media-video">
+            <video controls playsinline preload="metadata" src="${attUrl}"></video>
+            <div class="tg-media-caption-meta">
+              <span>${esc(m.attachment_name || 'Video')}</span>
+              <a href="${attUrl}?download=1">Download</a>
+            </div>
+          </div>
+        `;
+      } else if (m.attachment_kind === 'image') {
+        mediaBlock = `
+          <div class="tg-media-image">
+            <img src="${attUrl}" alt="${esc(m.attachment_name || 'Image attachment')}" loading="lazy" />
+          </div>
+        `;
+      } else if (m.attachment_kind === 'file') {
+        mediaBlock = `
+          <a class="tg-media-file ${isMine ? 'mine' : ''}" href="${attUrl}?download=1">
+            <span class="tg-file-ico">📄</span>
+            <span class="tg-file-meta">
+              <strong>${esc(m.attachment_name || 'Attachment')}</strong>
+              <span>${formatBytes(m.attachment_size || 0)} · Download</span>
+            </span>
+          </a>
+        `;
+      }
+
+      const showCaption = !m.attachment_kind || (m.body && !/^(Voice \/ Audio|Video|Photo|File):\s/.test(m.body));
+
       return `
         ${dateDivider}
         <div class="tg-msg-row ${isMine ? 'mine' : 'theirs'}" data-msg-id="${esc(m.id)}">
@@ -249,7 +358,8 @@ export async function renderChatPage(container, ctx) {
             <div class="tg-bubble ${isMine ? 'mine' : 'theirs'}">
               ${!isMine ? `<div class="tg-sender-name" style="color:${esc(m.avatar_color || '#155EEF')};">${esc(m.sender_name)} <span>· ${esc(m.sender_role)}</span></div>` : ''}
               ${replyBlock}
-              <div class="tg-bubble-text">${esc(m.body)}</div>
+              ${mediaBlock}
+              ${showCaption ? `<div class="tg-bubble-text">${esc(m.body)}</div>` : ''}
               <div class="tg-bubble-meta">
                 <span>${esc(formatTgTime(m.created_at))}</span>
                 ${isMine ? `<span class="tg-ticks" title="Delivered &amp; Synced" aria-label="Delivered">✓✓</span>` : ''}
@@ -327,7 +437,7 @@ export async function renderChatPage(container, ctx) {
     if (!listEl) return;
     const visibleChats = getFilteredChats();
     listEl.innerHTML = visibleChats.length === 0
-      ? `<div style="padding:24px 14px;text-align:center;font-size:12.5px;color:#8E97AB;display:flex;flex-direction:column;gap:10px;align-items:center;">
+      ? `<div style="padding:24px 14px;text-align:center;font-size:12.5px;color:var(--cm-text-muted);display:flex;flex-direction:column;gap:10px;align-items:center;">
           <span>No matching chats yet.</span>
           <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="tg-empty-new-chat">+ Start New Chat</button>
         </div>`
@@ -374,8 +484,8 @@ export async function renderChatPage(container, ctx) {
           <div class="tg-sidebar-head" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 14px 10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;">
-                <button type="button" class="tg-icon-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>
-                <strong style="font-size:18px;font-weight:800;color:#FFFFFF;letter-spacing:-0.01em;">Chats</strong>
+                <button type="button" class="tg-light-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>
+                <strong style="font-size:18px;font-weight:800;color:var(--cm-text);letter-spacing:-0.01em;">Chats</strong>
               </div>
               <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:6px 12px;font-size:12px;" id="tg-new-chat-btn" aria-label="Start New Chat">
                 ${newChatOpen ? '✕ Close' : '+ New Chat'}
@@ -387,8 +497,8 @@ export async function renderChatPage(container, ctx) {
           ${newChatOpen ? `
             <div class="tg-new-chat-drawer" id="tg-new-chat-drawer">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <strong style="font-size:12px;color:#fff;letter-spacing:0.03em;text-transform:uppercase;">Start New Chat</strong>
-                <button type="button" class="tg-icon-btn sm" id="tg-close-new-chat" aria-label="Close">✕</button>
+                <strong style="font-size:12px;color:var(--cm-text);letter-spacing:0.03em;text-transform:uppercase;">Start New Chat</strong>
+                <button type="button" class="tg-light-btn sm" id="tg-close-new-chat" aria-label="Close">✕</button>
               </div>
               <input id="tg-contact-search-inp" class="tg-dark-input" style="width:100%;margin-bottom:8px;" placeholder="Filter people by name or email…" value="${esc(contactFilter)}" />
               <div class="tg-contacts-list">
@@ -398,13 +508,13 @@ export async function renderChatPage(container, ctx) {
                   <button type="button" class="tg-contact-row" data-dm-user="${esc(ct.id)}">
                     <span class="tg-avatar sm" style="background:${esc(ct.avatar_color || '#155EEF')};">${esc(initials(ct.name))}</span>
                     <span style="min-width:0;text-align:left;">
-                      <strong style="display:block;font-size:12.5px;color:#fff;">${esc(ct.name)}</strong>
-                      <span style="font-size:11px;color:#8E97AB;">${esc(ct.role)} · ${esc(ct.email)}</span>
+                      <strong style="display:block;font-size:12.5px;color:var(--cm-text);">${esc(ct.name)}</strong>
+                      <span style="font-size:11px;color:var(--cm-text-muted);">${esc(ct.role)} · ${esc(ct.email)}</span>
                     </span>
                   </button>
                 `).join('')}
               </div>
-              <form id="new-dm-email-form" style="margin-top:10px;padding-top:10px;border-top:1px solid #232738;display:flex;gap:6px;">
+              <form id="new-dm-email-form" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--cm-border);display:flex;gap:6px;">
                 <input id="new-dm-email-inp" type="email" class="tg-dark-input" placeholder="Or message by user email…" required />
                 <button type="submit" class="btn btn-primary btn-sm" style="padding:6px 12px;">Chat</button>
               </form>
@@ -472,21 +582,56 @@ export async function renderChatPage(container, ctx) {
               </div>
             ` : ''}
 
+            ${pendingAttachment ? `
+              <div class="tg-reply-banner" id="tg-staged-attachment">
+                <div style="min-width:0;">
+                  <strong style="font-size:12px;color:var(--cm-blue);">Attached (${esc(pendingAttachment.kind)}): ${esc(pendingAttachment.file.name)}</strong>
+                  <div style="font-size:11.5px;color:var(--cm-text-muted);">${formatBytes(pendingAttachment.file.size)} · Add optional caption and press Send</div>
+                </div>
+                <button type="button" class="tg-light-btn sm" id="tg-clear-attachment" aria-label="Remove attachment">✕</button>
+              </div>
+            ` : ''}
+
             ${emojiOpen ? `
               <div class="tg-emoji-tray" id="tg-emoji-tray" role="menu" aria-label="Emoji picker">
                 ${QUICK_PALETTE.map((em) => `<button type="button" class="tg-emoji-item" data-insert-emoji="${em}">${em}</button>`).join('')}
               </div>
             ` : ''}
 
-            <form id="chat-send-form" class="tg-composer-bar">
-              <div class="tg-composer-pill">
-                <button type="button" class="tg-light-btn sm ${emojiOpen ? 'active' : ''}" id="tg-emoji-btn" title="Emoji picker" aria-label="Emoji picker">😊</button>
-                <input id="chat-body-input" class="tg-composer-input" placeholder="Write a message…" aria-label="Message body" required />
+            ${attachMenuOpen ? `
+              <div class="tg-attach-popover" id="tg-attach-popover" role="menu" aria-label="Attach media">
+                <button type="button" class="tg-attach-opt" id="tg-pick-media">🖼️ Photo or Video</button>
+                <button type="button" class="tg-attach-opt" id="tg-pick-audio">🎵 Audio Track</button>
+                <button type="button" class="tg-attach-opt" id="tg-pick-file">📄 Document / File</button>
               </div>
-              <button type="submit" class="tg-send-btn" id="tg-send-btn" title="Send message" aria-label="Send message">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-              </button>
-            </form>
+            ` : ''}
+
+            <input id="tg-file-media" type="file" accept="image/*,video/*" hidden />
+            <input id="tg-file-audio" type="file" accept="audio/*" hidden />
+            <input id="tg-file-doc" type="file" hidden />
+
+            ${isRecordingVoice ? `
+              <div class="tg-composer-bar">
+                <div class="tg-composer-pill tg-recording-pill">
+                  <span class="pulse-dot" style="background:var(--cm-red);"></span>
+                  <strong style="font-size:13px;color:var(--cm-text);">Recording voice note · ${String(Math.floor(recordSeconds / 60))}:${String(recordSeconds % 60).padStart(2, '0')}</strong>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="tg-rec-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="tg-rec-send">Send Voice</button>
+              </div>
+            ` : `
+              <form id="chat-send-form" class="tg-composer-bar">
+                <div class="tg-composer-pill">
+                  <button type="button" class="tg-light-btn sm ${emojiOpen ? 'active' : ''}" id="tg-emoji-btn" title="Emoji picker" aria-label="Emoji picker">😊</button>
+                  <button type="button" class="tg-light-btn sm ${attachMenuOpen ? 'active' : ''}" id="tg-attach-btn" title="Attach Audio, Video, Photo, or File" aria-label="Attach media or file">📎</button>
+                  <input id="chat-body-input" class="tg-composer-input" placeholder="${pendingAttachment ? 'Add a caption (optional)…' : 'Write a message…'}" aria-label="Message body" ${pendingAttachment ? '' : 'required'} ${isUploadingMedia ? 'disabled' : ''} />
+                  <button type="button" class="tg-light-btn sm" id="tg-mic-btn" title="Record Voice Note" aria-label="Record voice note" ${isUploadingMedia ? 'disabled' : ''}>🎙️</button>
+                </div>
+                <button type="submit" class="tg-send-btn" id="tg-send-btn" title="Send message" aria-label="Send message" ${isUploadingMedia ? 'disabled' : ''}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                </button>
+              </form>
+            `}
           </div>
         </section>
 
@@ -576,8 +721,96 @@ export async function renderChatPage(container, ctx) {
 
     document.getElementById('tg-emoji-btn')?.addEventListener('click', () => {
       emojiOpen = !emojiOpen;
+      attachMenuOpen = false;
       draw();
       document.getElementById('chat-body-input')?.focus();
+    });
+
+    document.getElementById('tg-attach-btn')?.addEventListener('click', () => {
+      attachMenuOpen = !attachMenuOpen;
+      emojiOpen = false;
+      draw();
+    });
+
+    document.getElementById('tg-clear-attachment')?.addEventListener('click', () => {
+      pendingAttachment = null;
+      draw();
+    });
+
+    const stagePickedFile = (file, forcedKind = null) => {
+      if (!file) return;
+      if (file.size > 25 * 1024 * 1024) {
+        showToast('Attachments must be 25 MB or smaller.', 'error');
+        return;
+      }
+      pendingAttachment = { file, kind: forcedKind || inferKindFromFile(file) };
+      attachMenuOpen = false;
+      draw();
+      document.getElementById('chat-body-input')?.focus();
+    };
+
+    document.getElementById('tg-pick-media')?.addEventListener('click', () => document.getElementById('tg-file-media')?.click());
+    document.getElementById('tg-pick-audio')?.addEventListener('click', () => document.getElementById('tg-file-audio')?.click());
+    document.getElementById('tg-pick-file')?.addEventListener('click', () => document.getElementById('tg-file-doc')?.click());
+    document.getElementById('tg-file-media')?.addEventListener('change', (e) => stagePickedFile(e.target.files?.[0]));
+    document.getElementById('tg-file-audio')?.addEventListener('change', (e) => stagePickedFile(e.target.files?.[0], 'audio'));
+    document.getElementById('tg-file-doc')?.addEventListener('change', (e) => stagePickedFile(e.target.files?.[0], 'file'));
+
+    document.getElementById('tg-mic-btn')?.addEventListener('click', async () => {
+      if (!activeId) return;
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('Microphone recording is unavailable in this browser. Use 📎 Audio Track to upload audio.', 'error');
+        return;
+      }
+      try {
+        recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordChunks = [];
+        const mime = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+        mediaRecorder = mime ? new MediaRecorder(recordStream, { mimeType: mime }) : new MediaRecorder(recordStream);
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) recordChunks.push(ev.data);
+        };
+        mediaRecorder.start(250);
+        isRecordingVoice = true;
+        recordStartedAt = Date.now();
+        recordSeconds = 0;
+        attachMenuOpen = false;
+        emojiOpen = false;
+        recordTimer = setInterval(() => {
+          recordSeconds = Math.floor((Date.now() - recordStartedAt) / 1000);
+          const strong = document.querySelector('.tg-recording-pill strong');
+          if (strong) {
+            strong.textContent = `Recording voice note · ${Math.floor(recordSeconds / 60)}:${String(recordSeconds % 60).padStart(2, '0')}`;
+          }
+        }, 500);
+        draw();
+      } catch {
+        stopVoiceRecorder(true);
+        showToast('Microphone permission denied or no microphone detected.', 'error');
+      }
+    });
+
+    document.getElementById('tg-rec-cancel')?.addEventListener('click', () => {
+      stopVoiceRecorder(true);
+      draw();
+    });
+
+    document.getElementById('tg-rec-send')?.addEventListener('click', () => {
+      if (!mediaRecorder) return;
+      const rec = mediaRecorder;
+      const outMime = rec.mimeType || 'audio/webm';
+      rec.onstop = async () => {
+        const blob = new Blob(recordChunks, { type: outMime });
+        recordChunks = [];
+        stopVoiceRecorder(true);
+        if (blob.size > 0) {
+          const voiceFile = new File([blob], `voice_note_${Date.now()}.webm`, { type: outMime });
+          await uploadChatAttachment(voiceFile, 'audio');
+        } else {
+          draw();
+        }
+      };
+      if (rec.state !== 'inactive') rec.stop();
     });
 
     container.querySelectorAll('[data-insert-emoji]').forEach((b) => {
@@ -643,9 +876,13 @@ export async function renderChatPage(container, ctx) {
 
     document.getElementById('chat-send-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!activeId) return;
+      if (!activeId || isUploadingMedia) return;
       const inp = document.getElementById('chat-body-input');
       const body = inp.value.trim();
+      if (pendingAttachment) {
+        await uploadChatAttachment(pendingAttachment.file, pendingAttachment.kind, body);
+        return;
+      }
       if (!body) return;
       try {
         const payload = replyTarget ? { body, replyToId: replyTarget.id } : { body };
@@ -653,6 +890,7 @@ export async function renderChatPage(container, ctx) {
         inp.value = '';
         replyTarget = null;
         emojiOpen = false;
+        attachMenuOpen = false;
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({ type: 'chat_typing', channelId: activeId, typing: false }));
         }
@@ -699,7 +937,7 @@ export async function renderMailPage(container, ctx) {
   }
 
   function avatarBgFor(name) {
-    const palette = ['#155EEF', '#0B0B0F', '#4F46E5', '#0F766E', '#D62828'];
+    const palette = ['#155EEF', '#0F4CD4', '#4F46E5', '#0F766E', '#D62828'];
     let hash = 0;
     const s = String(name || '');
     for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
@@ -1125,13 +1363,13 @@ export async function renderSchedulerPage(container, ctx) {
   const localVal = `${defaultSlot.getFullYear()}-${String(defaultSlot.getMonth() + 1).padStart(2, '0')}-${String(defaultSlot.getDate()).padStart(2, '0')}T10:00`;
 
   container.innerHTML = `
-    <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-blue);">
+    <header class="cm-home-top" style="margin-bottom:18px;">
       <div>
-        <span class="badge badge-blue">APPOINTMENT SCHEDULER</span>
-        <h1 style="margin:8px 0 4px;">Appointment Scheduler</h1>
-        <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Book office hours and consultations—automatically provisioning a Calendar event and Meeting Room.</p>
+        <span class="badge badge-blue">APPOINTMENT SCHEDULE</span>
+        <h1 style="margin:6px 0 2px;">Schedule</h1>
+        <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Book office hours and consultations—automatically provisioning a Calendar event and Meeting Room.</p>
       </div>
-    </div>
+    </header>
     <div class="grid-2" style="align-items:start;">
       <section class="card">
         <h2 style="margin:0 0 12px;font-size:17px;">Bookable Profiles</h2>
@@ -1168,7 +1406,7 @@ export async function renderSchedulerPage(container, ctx) {
               <label for="sch-desc">Session Description</label>
               <input id="sch-desc" class="input" placeholder="1-on-1 architecture feedback" />
             </div>
-            <button type="submit" class="btn btn-dark btn-sm" style="justify-self:start;">Publish Booking Link</button>
+            <button type="submit" class="btn btn-primary btn-sm" style="justify-self:start;">Publish Booking Link</button>
           </form>
         ` : ''}
       </section>
@@ -1238,13 +1476,13 @@ export async function renderVideosPage(container, ctx) {
   ]);
 
   container.innerHTML = `
-    <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-blue);">
+    <header class="cm-home-top" style="margin-bottom:18px;">
       <div>
         <span class="badge badge-blue">CHANNEL REPOSITORY</span>
-        <h1 style="margin:8px 0 4px;">Video Management &amp; Channels</h1>
-        <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Organize lecture recordings, seminar replays, and short clips into curated channels.</p>
+        <h1 style="margin:6px 0 2px;">Video Management &amp; Channels</h1>
+        <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Organize lecture recordings, seminar replays, and short clips into curated channels.</p>
       </div>
-    </div>
+    </header>
     <div class="grid-2" style="align-items:start;">
       <section class="card">
         <h2 style="margin:0 0 12px;font-size:17px;">Video Channels (${chanData.channels.length})</h2>
@@ -1323,13 +1561,13 @@ export async function renderVisitorsPage(container, ctx) {
   const [visData, roomsData] = await Promise.all([apiFetch('/api/visitors'), apiFetch('/api/rooms')]);
 
   container.innerHTML = `
-    <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-blue);">
+    <header class="cm-home-top" style="margin-bottom:18px;">
       <div>
         <span class="badge badge-blue">ACCESS &amp; GUEST PASSES</span>
-        <h1 style="margin:8px 0 4px;">Visitor Management</h1>
-        <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Issue secure visitor passes, track physical and hybrid guest arrivals, and maintain audit check-in logs.</p>
+        <h1 style="margin:6px 0 2px;">Visitor Management</h1>
+        <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Issue secure visitor passes, track physical and hybrid guest arrivals, and maintain audit check-in logs.</p>
       </div>
-    </div>
+    </header>
     <div class="grid-2" style="align-items:start;">
       ${isStaff ? `
         <section class="card">

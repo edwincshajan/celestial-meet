@@ -16,13 +16,13 @@ export async function renderAdminPage(container, ctx) {
   const policy = data.settings.security_policy || {};
 
   container.innerHTML = `
-    <div class="dash-banner" style="padding:18px 22px;margin-bottom:18px;border-top:3px solid var(--cm-red);">
+    <header class="cm-home-top" style="margin-bottom:18px;">
       <div>
         <span class="badge badge-red">GOVERNANCE &amp; SECURITY</span>
-        <h1 style="margin:8px 0 4px;">Administration &amp; Security Diagnostics</h1>
-        <p style="margin:0;color:#AEB6C4;font-size:13.5px;">Manage platform users, role assignments, security policies, audit logs, and WebRTC/storage diagnostics.</p>
+        <h1 style="margin:6px 0 2px;">Administration &amp; Security Diagnostics</h1>
+        <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Manage platform users, role assignments, security policies, audit logs, and WebRTC/storage diagnostics.</p>
       </div>
-    </div>
+    </header>
 
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-label">Users</div><div class="stat-value">${data.counts.users}</div></div>

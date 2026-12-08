@@ -40,7 +40,7 @@ const PRIMARY_NAV = [
 ];
 
 const MORE_NAV = [
-  { path: '/app/scheduler', label: 'Scheduler', icon: 'scheduler' },
+  { path: '/app/scheduler', label: 'Schedule', icon: 'scheduler' },
   { path: '/app/videos', label: 'Videos', icon: 'videos' },
   { path: '/app/visitors', label: 'Visitors', icon: 'visitors', roles: ['instructor', 'admin'] },
   { path: '/app/profile', label: 'My Profile', icon: 'user' },
@@ -93,7 +93,7 @@ function renderAuthenticatedShell(pathname, query) {
     <div class="app-shell" data-mobile-native="${isMobileNativeRoute ? '1' : '0'}" data-chat-full="${isChatFull ? '1' : '0'}">
       <aside class="sidebar" id="app-sidebar" aria-label="Workspace navigation">
         <div class="sidebar-brand">
-          <a href="/" id="sb-home-link" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
+          <a href="/" id="sb-home-link" style="text-decoration:none;">${renderLogo({ darkBg: false })}</a>
           <button type="button" class="mobile-menu-btn" id="sb-close-btn" aria-label="Close navigation">✕</button>
         </div>
         <nav>
@@ -115,10 +115,10 @@ function renderAuthenticatedShell(pathname, query) {
         </nav>
         <div class="sidebar-footer">
           <div style="padding:6px 10px;">
-            <strong style="display:block;font-size:13px;color:#fff;">${esc(currentUser.name)}</strong>
-            <span style="font-size:11px;color:#9CA4B5;">${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))} · ${esc(currentUser.department)}</span>
+            <strong style="display:block;font-size:13px;color:var(--cm-text);">${esc(currentUser.name)}</strong>
+            <span style="font-size:11px;color:var(--cm-text-muted);">${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))} · ${esc(currentUser.department)}</span>
           </div>
-          <button type="button" class="nav-item" id="sb-logout-btn" style="color:#F87171;">Sign Out</button>
+          <button type="button" class="nav-item" id="sb-logout-btn" style="color:var(--cm-red);">Sign Out</button>
         </div>
       </aside>
 
@@ -129,8 +129,8 @@ function renderAuthenticatedShell(pathname, query) {
             <span class="topbar-title"><span class="topbar-brand-prefix">Celestial Meet · </span><strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
           </div>
           <div class="topbar-right">
-            ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-dark btn-sm tb-install-pill" style="border-color:#303445;" id="tb-install-btn">Get App</button>`}
-            <button type="button" class="btn btn-dark btn-sm tb-public-pill" style="border-color:#303445;" id="tb-landing-btn">Public Site</button>
+            ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-secondary btn-sm tb-install-pill" id="tb-install-btn">Get App</button>`}
+            <button type="button" class="btn btn-secondary btn-sm tb-public-pill" id="tb-landing-btn">Public Site</button>
             <button type="button" class="topbar-user-pill" id="tb-profile-btn" style="cursor:pointer;" title="Open My Profile">
               <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};">${esc(currentUser.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())}</span>
               <span class="topbar-email-badge">${esc(currentUser.email)}</span>

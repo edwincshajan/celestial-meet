@@ -291,20 +291,18 @@ export async function renderExamsPage(container, ctx) {
     if (selectedExamDetail) {
       const { exam, questions, myAttempts, allAttempts } = selectedExamDetail;
       container.innerHTML = `
-        <div class="dash-banner" style="margin-bottom:18px;border-top:3px solid var(--cm-red);">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <span class="badge badge-red">${esc(exam.exam_code)}</span>
-                <span class="badge badge-blue">${exam.duration_minutes} mins</span>
-                <span style="font-size:12.5px;color:#9CA4B5;">${esc(exam.course_name)}</span>
-              </div>
-              <h1>${esc(exam.title)}</h1>
-              <p style="margin:0;color:#AEB6C4;font-size:14px;">Instructor: ${esc(exam.instructor_name)} · Max attempts: ${exam.max_attempts} · Questions: ${questions.length}</p>
+        <header class="cm-home-top" style="margin-bottom:18px;">
+          <div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="badge badge-red">${esc(exam.exam_code)}</span>
+              <span class="badge badge-blue">${exam.duration_minutes} mins</span>
+              <span style="font-size:12.5px;color:var(--cm-text-muted);">${esc(exam.course_name)}</span>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="detail-back-btn">← All Exams</button>
+            <h1 style="margin:6px 0 2px;">${esc(exam.title)}</h1>
+            <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Instructor: ${esc(exam.instructor_name)} · Max attempts: ${exam.max_attempts} · Questions: ${questions.length}</p>
           </div>
-        </div>
+          <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="detail-back-btn">← All Exams</button>
+        </header>
 
         <div class="card-soft-red" style="margin-bottom:18px;">
           <strong>Exam Integrity Notice:</strong>
@@ -450,28 +448,28 @@ export async function renderExamsPage(container, ctx) {
     const totalStudentAttempts = data.exams.reduce((sum, e) => sum + Number(e.total_attempts_count || 0), 0);
 
     container.innerHTML = `
+      <header class="cm-home-top" style="margin-bottom:16px;">
+        <div>
+          <span class="badge badge-red"><span class="pulse-dot"></span> SECURE ASSESSMENT PORTAL</span>
+          <h1 style="margin:6px 0 2px;">Secure Online Exams</h1>
+          <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Server-timed distraction-free assessment workspace with live autosave, scratchpad &amp; calculator, and integrity logs.</p>
+        </div>
+        <div class="cm-home-actions">
+          ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="toggle-create-exam">+ Create Timed Exam</button>` : ''}
+        </div>
+      </header>
+
       <section class="exam-hero-grid" aria-label="Exam Portal Command Center">
         <div class="exam-dark-hero">
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-              <span class="badge badge-red"><span class="pulse-dot"></span> SECURE ASSESSMENT PORTAL</span>
-              ${isStaff ? `<button type="button" class="btn btn-primary btn-sm" id="toggle-create-exam">+ Create Timed Exam</button>` : ''}
-            </div>
-            <h1>Secure Online Exams</h1>
-            <p style="margin:0;color:#AEB6C4;font-size:14px;">
-              Server-timed distraction-free assessment workspace with live autosave, built-in scratchpad &amp; calculator, and integrity audit logging.
-            </p>
-          </div>
-
           <div class="exam-key-box">
-            <label for="exam-code-input" style="font-size:12.5px;font-weight:700;color:#E2E8F0;text-transform:uppercase;letter-spacing:0.05em;">
+            <label for="exam-code-input" style="font-size:12.5px;font-weight:700;color:var(--cm-text);text-transform:uppercase;letter-spacing:0.05em;">
               Student Exam Key Entry
             </label>
             <form id="exam-code-form" style="display:flex;gap:10px;flex-wrap:wrap;">
               <input id="exam-code-input" class="exam-key-input" placeholder="Exam key (e.g. CM-401SEC)" value="${esc(initialCode)}" required />
-              <button type="submit" class="btn btn-danger">Open Exam Lobby</button>
+              <button type="submit" class="btn btn-primary cm-pill-btn">Open Exam Lobby</button>
             </form>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#9CA4B5;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--cm-text-muted);">
               <span>Try sample keys:</span>
               <button type="button" class="exam-quick-chip" data-fill-code="CM-401SEC">CM-401SEC</button>
               <button type="button" class="exam-quick-chip" data-fill-code="CM-102PRAC">CM-102PRAC</button>
@@ -506,8 +504,8 @@ export async function renderExamsPage(container, ctx) {
 
           <div class="dash-kpi-card" style="cursor:default;">
             <div class="dash-kpi-head">
-              <span class="dash-kpi-icon dark">${renderIcon('admin', 18)}</span>
-              <span class="badge badge-neutral">Server Enforced</span>
+              <span class="dash-kpi-icon">${renderIcon('admin', 18)}</span>
+              <span class="badge badge-blue">Server Enforced</span>
             </div>
             <div>
               <div class="dash-kpi-num" style="font-size:18px;">Timer &amp; Autosave</div>

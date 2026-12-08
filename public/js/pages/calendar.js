@@ -390,9 +390,9 @@ export async function renderCalendarPage(container, ctx) {
           <div class="cal-pro-nav-row">
             <h1 class="cal-pro-month-title">${esc(monthTitle)}</h1>
             <div class="cal-nav-arrows">
-              <button type="button" class="btn btn-dark btn-sm" style="border-color:#2D3245;padding:5px 10px;" id="cal-prev" aria-label="Previous">←</button>
-              <button type="button" class="btn btn-dark btn-sm" style="border-color:#2D3245;" id="cal-today">Today</button>
-              <button type="button" class="btn btn-dark btn-sm" style="border-color:#2D3245;padding:5px 10px;" id="cal-next" aria-label="Next">→</button>
+              <button type="button" class="btn btn-secondary btn-sm" style="padding:5px 10px;" id="cal-prev" aria-label="Previous">←</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="cal-today">Today</button>
+              <button type="button" class="btn btn-secondary btn-sm" style="padding:5px 10px;" id="cal-next" aria-label="Next">→</button>
             </div>
           </div>
         </div>
@@ -403,7 +403,7 @@ export async function renderCalendarPage(container, ctx) {
             <button type="button" role="tab" aria-selected="${viewMode === 'week'}" class="cal-seg-btn ${viewMode === 'week' ? 'active' : ''}" data-view="week">Week</button>
             <button type="button" role="tab" aria-selected="${viewMode === 'agenda'}" class="cal-seg-btn ${viewMode === 'agenda' ? 'active' : ''}" data-view="agenda">Agenda</button>
           </div>
-          <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="cal-open-scheduler">Scheduler</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="cal-open-scheduler">Schedule</button>
           <button type="button" class="btn btn-primary btn-sm" id="cal-add-btn">+ New Event</button>
         </div>
       </header>

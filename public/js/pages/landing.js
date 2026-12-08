@@ -6,7 +6,7 @@ const SUITE_MODULES = [
   { id: 'meetings', route: '/app/meetings', title: 'Meetings', category: 'Communication', icon: 'meetings', tone: 'blue', desc: 'Host virtual meetings with WebRTC video, screen sharing, waiting rooms, and hashed invite tokens.' },
   { id: 'chat', route: '/app/chat', title: 'Chat', category: 'Communication', icon: 'chat', tone: 'blue', desc: 'Connect learners and educators across course channels and live sessions with instant messaging.' },
   { id: 'mail', route: '/app/mail', title: 'Mail & Calendar', category: 'Communication', icon: 'mail', tone: 'blue', desc: 'Coordinate course inbox threads alongside your academic calendar and event reminders.' },
-  { id: 'scheduler', route: '/app/scheduler', title: 'Scheduler', category: 'Communication', icon: 'scheduler', tone: 'blue', desc: 'Share availability windows and let students or external guests book rooms automatically.' },
+  { id: 'scheduler', route: '/app/scheduler', title: 'Schedule', category: 'Communication', icon: 'scheduler', tone: 'blue', desc: 'Share availability windows and let students or external guests book rooms automatically.' },
   { id: 'whiteboard', route: '/app/meetings', title: 'Live Meeting Whiteboard', category: 'Productivity', icon: 'whiteboard', tone: 'black', desc: 'Collaborate inside live meetings on a synced digital canvas with shapes, arrows, notes, and PNG export.' },
   { id: 'videos', route: '/app/videos', title: 'Video Management', category: 'Productivity', icon: 'videos', tone: 'black', desc: 'Organize class recordings and seminar replays into curated channels.' },
   { id: 'visitors', route: '/app/visitors', title: 'Visitor Management', category: 'Spaces', icon: 'visitors', tone: 'black', desc: 'Issue time-bound guest passes and manage check-in/check-out logs for campus visitors.' },
@@ -73,13 +73,42 @@ export function renderLandingPage(root, ctx) {
       root.innerHTML = `
         <main id="main-content" class="cm-mobile-splash">
           <div class="cm-splash-dome">
-            <div style="transform:scale(1.15);margin-bottom:8px;">${renderLogo({ darkBg: false })}</div>
+            <div style="transform:scale(1.12);">${renderLogo({ darkBg: true })}</div>
           </div>
           <div class="cm-splash-body">
-            <div>
+            <div class="cm-splash-copy">
               <h1>Celestial Meet</h1>
               <p>Live HD video classrooms, team chat, online exams, and digital library notes—all in one mobile workspace.</p>
             </div>
+
+            <div class="cm-splash-visual" aria-hidden="true">
+              <svg viewBox="0 0 280 156" fill="none" class="cm-splash-svg">
+                <rect x="8" y="8" width="264" height="140" rx="20" fill="#F4F8FF" stroke="#D5E3FF" stroke-width="1.5"/>
+                <rect x="24" y="24" width="142" height="88" rx="12" fill="#FFFFFF" stroke="#DCE7FE" stroke-width="1.2"/>
+                <rect x="34" y="34" width="56" height="40" rx="8" fill="#155EEF"/>
+                <circle cx="62" cy="49" r="8" fill="#FFFFFF" fill-opacity="0.9"/>
+                <path d="M48 68c0-6 6-10 14-10s14 4 14 10" fill="#FFFFFF" fill-opacity="0.85"/>
+                <rect x="98" y="34" width="58" height="40" rx="8" fill="#EFF4FF" stroke="#C9DBFF"/>
+                <circle cx="127" cy="49" r="7" fill="#155EEF"/>
+                <path d="M114 68c0-5 6-9 13-9s13 4 13 9" fill="#155EEF" fill-opacity="0.75"/>
+                <rect x="34" y="82" width="122" height="20" rx="10" fill="#F7F9FC"/>
+                <circle cx="52" cy="92" r="5" fill="#155EEF"/>
+                <circle cx="72" cy="92" r="5" fill="#93C5FD"/>
+                <circle cx="92" cy="92" r="5" fill="#155EEF"/>
+                <circle cx="138" cy="92" r="5" fill="#D62828"/>
+                <rect x="178" y="24" width="78" height="40" rx="10" fill="#FFFFFF" stroke="#DCE7FE"/>
+                <rect x="188" y="34" width="38" height="6" rx="3" fill="#155EEF"/>
+                <rect x="188" y="46" width="54" height="6" rx="3" fill="#CBD5E1"/>
+                <rect x="178" y="72" width="78" height="40" rx="10" fill="#FFFFFF" stroke="#DCE7FE"/>
+                <circle cx="192" cy="92" r="8" fill="#EFF4FF"/>
+                <path d="M188.5 92l2.5 2.5 4.5-4.5" stroke="#155EEF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="206" y="86" width="40" height="5" rx="2.5" fill="#1E293B"/>
+                <rect x="206" y="95" width="30" height="4" rx="2" fill="#94A3B8"/>
+                <rect x="24" y="122" width="232" height="14" rx="7" fill="#E8F0FE"/>
+                <rect x="24" y="122" width="112" height="14" rx="7" fill="#155EEF"/>
+              </svg>
+            </div>
+
             <div style="width:100%;display:flex;flex-direction:column;gap:12px;">
               <button type="button" class="btn btn-primary cm-pill-btn-lg" id="mob-splash-next" style="width:100%;">Get Started</button>
             </div>
@@ -101,19 +130,19 @@ export function renderLandingPage(root, ctx) {
           </div>
           <div class="cm-welcome-center">
             <svg width="144" height="108" viewBox="0 0 144 108" fill="none" aria-hidden="true">
-              <path d="M22 86H52V62H82V38H118" stroke="#1E2534" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M22 86H52V62H82V38H118" stroke="#155EEF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
               <rect x="26" y="48" width="22" height="38" rx="4" fill="#155EEF"/>
-              <path d="M48 44C48 56 66 56 76 44H48Z" fill="#EAF2FF" stroke="#1E2534" stroke-width="1.5"/>
-              <circle cx="96" cy="24" r="11" fill="#0B0B0F"/>
-              <circle cx="96" cy="24" r="4" fill="#D62828"/>
+              <path d="M48 44C48 56 66 56 76 44H48Z" fill="#EAF2FF" stroke="#155EEF" stroke-width="1.5"/>
+              <circle cx="96" cy="24" r="11" fill="#155EEF"/>
+              <circle cx="96" cy="24" r="4" fill="#FFFFFF"/>
             </svg>
             <h1>Improve Your Skills</h1>
             <p>Join live classrooms, connect with instructors in real-time chat, take timed exams, and read protected notes from anywhere.</p>
           </div>
           <div style="width:100%;display:flex;flex-direction:column;gap:12px;align-items:center;">
             <div class="cm-welcome-actions">
-              <button type="button" class="btn btn-dark cm-pill-btn-lg" id="mob-welcome-register">Register</button>
-              <button type="button" class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #1E2534;" id="mob-welcome-signin">Sign In</button>
+              <button type="button" class="btn btn-primary cm-pill-btn-lg" id="mob-welcome-register">Register</button>
+              <button type="button" class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #155EEF;color:var(--cm-blue);" id="mob-welcome-signin">Sign In</button>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="mob-welcome-join" style="color:var(--cm-blue);">Have a room code or invite link? Join Room</button>
           </div>
@@ -135,18 +164,17 @@ export function renderLandingPage(root, ctx) {
       <header class="landing-header">
         <div class="landing-header-inner">
           <a href="/" data-nav="/" aria-label="Celestial Meet Home" style="text-decoration:none;">
-            ${renderLogo({ darkBg: true })}
+            ${renderLogo({ darkBg: false })}
           </a>
           <nav class="landing-nav" aria-label="Primary navigation">
             <a href="#platform">Platform</a>
             <a href="#preview">Solutions</a>
             <a href="#security">Security</a>
-            <button type="button" id="nav-join-btn" style="background:none;border:none;cursor:pointer;">Join</button>
           </nav>
           <div class="landing-actions">
             ${user
               ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-workspace-btn">Go to Workspace</button>`
-              : `<button type="button" class="btn btn-ghost btn-sm cm-pill-btn" style="color:#E5E9F0;border:1px solid rgba(255,255,255,0.16);padding:8px 16px;" id="landing-signin-btn">Sign In</button>
+              : `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:8px 16px;" id="landing-signin-btn">Sign In</button>
                  <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-signup-btn">Get Started</button>`}
             <button type="button" class="mobile-menu-btn" id="landing-mobile-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
           </div>
@@ -155,7 +183,6 @@ export function renderLandingPage(root, ctx) {
           <a href="#platform" data-mobile-anchor>Platform</a>
           <a href="#preview" data-mobile-anchor>Solutions</a>
           <a href="#security" data-mobile-anchor>Security</a>
-          <a href="#join" id="mobile-join-link">Join a Meeting</a>
           ${user
             ? `<a href="/app" data-nav="/app">Go to Workspace</a>`
             : `<a href="/signin" data-nav="/signin">Sign In</a>
@@ -175,7 +202,7 @@ export function renderLandingPage(root, ctx) {
               <p class="hero-lead">Host crystal-clear HD video classrooms, collaborate in real-time team chat, run server-timed online exams, and organize campus mail and calendar—unified in Celestial Meet.</p>
               <div class="hero-cta-row">
                 <button class="btn btn-primary cm-pill-btn-lg hero-cta-primary" id="hero-create-meeting">Host a Meeting</button>
-                <button class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #1E2534;" id="hero-join-code">Join with Code</button>
+                <button class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #C9DBFF;color:var(--cm-blue);" id="hero-join-code">Join with Code</button>
                 <button type="button" class="btn btn-ghost cm-pill-btn-lg hero-cta-mobile-btn" id="hero-install-mobile">${renderIcon('mobile', 15)} Get Mobile App</button>
               </div>
               <div class="hero-trust-strip" aria-label="Platform highlights">
@@ -231,7 +258,7 @@ export function renderLandingPage(root, ctx) {
                   <span class="pulse-dot" style="background:var(--cm-green);"></span>
                   <span><strong>CS 301 Seminar</strong> · Room <code>CS30-LIVE</code></span>
                 </div>
-                <button type="button" class="btn btn-dark btn-sm cm-pill-btn" data-suite-route="/app">Open Workspace →</button>
+                <button type="button" class="btn btn-primary btn-sm cm-pill-btn" data-suite-route="/app">Open Workspace →</button>
               </div>
             </div>
           </div>
@@ -286,10 +313,10 @@ export function renderLandingPage(root, ctx) {
               </ul>
             </article>
 
-            <article class="pillar-card dark-top">
+            <article class="pillar-card">
               <div style="display:flex;justify-content:space-between;align-items:center;">
-                <span class="badge badge-dark">04 · Digital Library</span>
-                <span class="pillar-icon-wrap dark">${renderIcon('library', 18)}</span>
+                <span class="badge badge-blue">04 · Digital Library</span>
+                <span class="pillar-icon-wrap">${renderIcon('library', 18)}</span>
               </div>
               <h3 style="margin:4px 0 0;font-size:17.5px;">Curated Learning Resources</h3>
               <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;line-height:1.55;">Structured repository with full-page reader and view-only protected notes.</p>
@@ -386,15 +413,13 @@ export function renderLandingPage(root, ctx) {
 
         <section class="section" style="padding-top:0;">
           <div class="landing-cta-band">
-            <div style="max-width:600px;">
-              <span class="badge badge-blue" style="margin-bottom:10px;">Ready to Begin</span>
-              <h2 style="margin:0 0 6px;font-size:24px;letter-spacing:-0.02em;">Launch your live meeting or workspace in seconds</h2>
-              <p style="margin:0;color:var(--cm-text-muted);font-size:14.5px;">Start an encrypted room with Zoom-style controls, or install Celestial Meet on iOS and Android.</p>
+            <div style="max-width:620px;">
+              <span class="badge badge-blue" style="margin-bottom:10px;">IOS &amp; ANDROID APP</span>
+              <h2 style="margin:0 0 6px;font-size:24px;letter-spacing:-0.02em;color:var(--cm-text);">Install Celestial Meet Application</h2>
+              <p style="margin:0;color:var(--cm-text-muted);font-size:14.5px;">Download and install the app directly on iOS and Android devices for quick mobile access.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-              <button type="button" class="btn btn-primary cm-pill-btn-lg" id="cta-band-primary">${user ? 'Open Workspace' : 'Host a Meeting'}</button>
-              <button type="button" class="btn btn-secondary cm-pill-btn-lg" id="cta-band-join">Join with Code</button>
-              <button type="button" class="btn btn-dark cm-pill-btn-lg" id="cta-band-install">${renderIcon('download', 15)} Install App</button>
+              <button type="button" class="btn btn-primary cm-pill-btn-lg" id="cta-band-install">${renderIcon('download', 15)} Install App (iOS &amp; Android)</button>
             </div>
           </div>
         </section>
@@ -402,7 +427,7 @@ export function renderLandingPage(root, ctx) {
 
       <footer class="landing-footer">
         <div class="landing-footer-inner">
-          <div>${renderLogo({ darkBg: true })}</div>
+          <div>${renderLogo({ darkBg: false })}</div>
           <div class="footer-links">
             <a href="#platform">Platform</a>
             <a href="#preview">Modules</a>
@@ -412,7 +437,7 @@ export function renderLandingPage(root, ctx) {
             <button type="button" data-info-modal="privacy">Privacy</button>
             <button type="button" data-info-modal="terms">Terms</button>
           </div>
-          <div style="font-size:12.5px;color:#8E96A8;">© ${new Date().getFullYear()} Celestial Meet</div>
+          <div style="font-size:12.5px;color:var(--cm-text-muted);">© ${new Date().getFullYear()} Celestial Meet</div>
         </div>
       </footer>
     `;

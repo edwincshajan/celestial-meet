@@ -257,10 +257,168 @@ export async function handleSuiteRoutes(
       reply_to_id: replyToId,
       reply_preview_json: replyPreviewJson,
       reactions_json: '{}',
+      attachment_kind: '',
+      attachment_name: '',
+      attachment_mime: '',
+      attachment_size: 0,
       created_at: nowIso,
     };
     broadcastSuiteEvent?.(`chat:${channelId}`, { type: 'chat_message', message: msg });
     sendJson(res, 201, { message: msg });
+    return true;
+  }
+
+  const chAttMatch = path.match(/^\/api\/chat\/channels\/([^/]+)\/attachments$/);
+  if (chAttMatch && method === 'POST') {
+    const session = requireAuth(db, req);
+    const channelId = decodeURIComponent(chAttMatch[1]);
+    const ch = db.prepare('SELECT id, dm_pair_key FROM chat_channels WHERE id = ?').get(channelId) as { id: string; dm_pair_key: string | null } | undefined;
+    if (!ch) throw new HttpError(404, 'CHANNEL_NOT_FOUND', 'Chat channel not found.');
+    if (ch.dm_pair_key && !ch.dm_pair_key.split(':').includes(session.user_id)) {
+      throw new HttpError(403, 'FORBIDDEN', 'Not a participant in this direct chat.');
+    }
+
+    const buf = await readBodyBuffer(req, 25 * 1024 * 1024);
+    if (buf.byteLength === 0) {
+      throw new HttpError(400, 'EMPTY_ATTACHMENT', 'Attachment file cannot be empty.');
+    }
+
+    const rawMime = String(req.headers['content-type'] || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+    const rawName = (url.searchParams.get('fileName') || 'attachment').replace(/[^\w.\-() ]+/g, '_').slice(0, 140) || 'attachment';
+    const caption = optionalString(url.searchParams.get('caption') || '', 'caption', 2000);
+    const replyToId = optionalString(url.searchParams.get('replyToId') || '', 'replyToId', 120) || null;
+    const requestedKind = url.searchParams.get('kind');
+    const inferredKind: 'audio' | 'video' | 'image' | 'file' =
+      requestedKind === 'audio' || requestedKind === 'video' || requestedKind === 'image' || requestedKind === 'file'
+        ? requestedKind
+        : rawMime.startsWith('audio/')
+          ? 'audio'
+          : rawMime.startsWith('video/')
+            ? 'video'
+            : rawMime.startsWith('image/')
+              ? 'image'
+              : 'file';
+
+    let replyPreviewJson: string | null = null;
+    if (replyToId) {
+      const parent = db.prepare(`
+        SELECT m.id, m.body, u.name as sender_name
+        FROM chat_messages m JOIN users u ON u.id = m.sender_id
+        WHERE m.id = ? AND m.channel_id = ?
+      `).get(replyToId, channelId) as { id: string; body: string; sender_name: string } | undefined;
+      if (parent) {
+        replyPreviewJson = JSON.stringify({
+          id: parent.id,
+          senderName: parent.sender_name,
+          body: String(parent.body).slice(0, 120),
+        });
+      }
+    }
+
+    const msgId = newId('msg');
+    const storageKey = `chat/${msgId}_${rawName}`;
+    const sizeBytes = storage.writeObject(storageKey, buf);
+    const defaultLabel =
+      inferredKind === 'audio'
+        ? `Voice / Audio: ${rawName}`
+        : inferredKind === 'video'
+          ? `Video: ${rawName}`
+          : inferredKind === 'image'
+            ? `Photo: ${rawName}`
+            : `File: ${rawName}`;
+    const bodyText = caption || defaultLabel;
+    const nowIso = new Date().toISOString();
+
+    db.prepare(`
+      INSERT INTO chat_messages (
+        id, channel_id, sender_id, body, reply_to_id, reply_preview_json, reactions_json,
+        attachment_kind, attachment_name, attachment_mime, attachment_size, attachment_key, created_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, '{}', ?, ?, ?, ?, ?, ?)
+    `).run(
+      msgId, channelId, session.user_id, bodyText, replyToId, replyPreviewJson,
+      inferredKind, rawName, rawMime, sizeBytes, storageKey, nowIso
+    );
+
+    const msg = {
+      id: msgId,
+      channel_id: channelId,
+      sender_id: session.user_id,
+      sender_name: session.user.name,
+      sender_role: session.user.role,
+      avatar_color: session.user.avatar_color,
+      body: bodyText,
+      reply_to_id: replyToId,
+      reply_preview_json: replyPreviewJson,
+      reactions_json: '{}',
+      attachment_kind: inferredKind,
+      attachment_name: rawName,
+      attachment_mime: rawMime,
+      attachment_size: sizeBytes,
+      created_at: nowIso,
+    };
+    broadcastSuiteEvent?.(`chat:${channelId}`, { type: 'chat_message', message: msg });
+    sendJson(res, 201, { message: msg });
+    return true;
+  }
+
+  const chatAttGetMatch = path.match(/^\/api\/chat\/attachments\/([^/]+)$/);
+  if (chatAttGetMatch && method === 'GET') {
+    const session = requireAuth(db, req);
+    const msgId = decodeURIComponent(chatAttGetMatch[1]);
+    const row = db.prepare(`
+      SELECT m.attachment_key, m.attachment_mime, m.attachment_name, m.attachment_size, c.dm_pair_key
+      FROM chat_messages m
+      JOIN chat_channels c ON c.id = m.channel_id
+      WHERE m.id = ?
+    `).get(msgId) as {
+      attachment_key: string;
+      attachment_mime: string;
+      attachment_name: string;
+      attachment_size: number;
+      dm_pair_key: string | null;
+    } | undefined;
+    if (!row || !row.attachment_key) {
+      throw new HttpError(404, 'ATTACHMENT_NOT_FOUND', 'Attachment not found.');
+    }
+    if (row.dm_pair_key && !row.dm_pair_key.split(':').includes(session.user_id)) {
+      throw new HttpError(403, 'FORBIDDEN', 'Not a participant in this direct chat.');
+    }
+    const totalSize = storage.getSize(row.attachment_key);
+    if (!totalSize) {
+      throw new HttpError(404, 'FILE_NOT_FOUND', 'Attachment file missing from storage.');
+    }
+    const asDownload = url.searchParams.get('download') === '1';
+    const disposition = asDownload ? 'attachment' : 'inline';
+    const safeDispName = row.attachment_name.replace(/"/g, '');
+    const rangeHeader = req.headers.range;
+    if (rangeHeader) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader));
+      if (match) {
+        const start = match[1] ? Number.parseInt(match[1], 10) : 0;
+        const end = match[2] ? Math.min(Number.parseInt(match[2], 10), totalSize - 1) : totalSize - 1;
+        if (start <= end && start < totalSize) {
+          res.writeHead(206, {
+            'Content-Type': row.attachment_mime || 'application/octet-stream',
+            'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+            'Accept-Ranges': 'bytes',
+            'Content-Length': String(end - start + 1),
+            'Content-Disposition': `${disposition}; filename="${safeDispName}"`,
+            'Cache-Control': 'private, no-store',
+          });
+          storage.createReadStream(row.attachment_key, start, end).pipe(res);
+          return true;
+        }
+      }
+    }
+    res.writeHead(200, {
+      'Content-Type': row.attachment_mime || 'application/octet-stream',
+      'Accept-Ranges': 'bytes',
+      'Content-Length': String(totalSize),
+      'Content-Disposition': `${disposition}; filename="${safeDispName}"`,
+      'Cache-Control': 'private, no-store',
+    });
+    storage.createReadStream(row.attachment_key).pipe(res);
     return true;
   }
 
@@ -297,14 +455,18 @@ export async function handleSuiteRoutes(
   if (msgDeleteMatch && method === 'DELETE') {
     const session = requireAuth(db, req);
     const messageId = decodeURIComponent(msgDeleteMatch[1]);
-    const row = db.prepare('SELECT id, channel_id, sender_id FROM chat_messages WHERE id = ?').get(messageId) as {
+    const row = db.prepare('SELECT id, channel_id, sender_id, attachment_key FROM chat_messages WHERE id = ?').get(messageId) as {
       id: string;
       channel_id: string;
       sender_id: string;
+      attachment_key?: string;
     } | undefined;
     if (!row) throw new HttpError(404, 'MESSAGE_NOT_FOUND', 'Message not found.');
     if (row.sender_id !== session.user_id && session.user.role !== 'admin') {
       throw new HttpError(403, 'FORBIDDEN', 'Only the sender or admin can delete this message.');
+    }
+    if (row.attachment_key) {
+      storage.deleteObject(row.attachment_key);
     }
     db.prepare('DELETE FROM chat_messages WHERE id = ?').run(messageId);
     broadcastSuiteEvent?.(`chat:${row.channel_id}`, { type: 'chat_deleted', messageId, channelId: row.channel_id });

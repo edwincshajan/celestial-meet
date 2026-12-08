@@ -415,7 +415,7 @@ export async function renderLibraryPage(container, ctx) {
           <input id="lib-search" class="cm-pill-input" placeholder="Search PDF, books, notes, or authors…" value="${esc(searchQuery)}" aria-label="Search library" />
           ${searchQuery ? `<button type="button" class="cm-search-clear-btn" id="lib-clear-search" aria-label="Clear search">✕</button>` : ''}
         </div>
-        <button type="submit" class="btn btn-dark btn-sm cm-pill-btn" style="height:46px;padding:0 18px;">Search</button>
+        <button type="submit" class="btn btn-primary btn-sm cm-pill-btn" style="height:46px;padding:0 18px;">Search</button>
       </form>
 
       <div class="cm-chip-rail" aria-label="Library categories">
@@ -445,7 +445,7 @@ export async function renderLibraryPage(container, ctx) {
           <div class="cm-visual-grid-3">
             ${allResources.slice(0, 3).map((r, idx) => {
               const prot = isProtectedNote(r);
-              const tone = prot ? 'tone-red' : idx === 1 ? 'tone-blue' : 'tone-black';
+              const tone = prot ? 'tone-red' : idx === 1 ? 'tone-blue' : 'tone-soft';
               return `
                 <button type="button" class="cm-visual-card" data-full-res="${esc(r.id)}">
                   <div class="cm-visual-cover cm-visual-cover-tall ${tone}">
