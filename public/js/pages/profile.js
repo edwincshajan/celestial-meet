@@ -2,9 +2,17 @@ import { apiFetch, esc, setCsrfToken, showToast } from '../api.js';
 import { renderIcon } from '../components/logo.js';
 import { openMobileInstallModal } from '../components/pwaInstall.js';
 
+function getProfileGreetingName(fullName) {
+  const parts = String(fullName || 'User').trim().split(/\s+/).filter(Boolean);
+  if (parts.length > 1 && /\.$/.test(parts[0])) {
+    return `${parts[0]} ${parts[1]}`;
+  }
+  return parts[0] || 'User';
+}
+
 export function renderProfilePage(container, ctx) {
   const { user, navigate, setUser, query } = ctx;
-  const firstName = (user.name || 'User').split(/\s+/)[0];
+  const firstName = getProfileGreetingName(user.name);
   const initials = (user.name || 'U').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const savedLang = localStorage.getItem('cm_pref_lang') || 'English';
   const isStaff = user.role === 'instructor' || user.role === 'admin';

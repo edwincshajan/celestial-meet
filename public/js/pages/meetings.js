@@ -597,7 +597,7 @@ export async function renderMeetingsPage(container, ctx) {
         </div>
       </header>
 
-      <div class="cm-chip-rail" style="margin-bottom:12px;" aria-label="Zoom quick actions">
+      <div class="cm-chip-rail cm-chip-wrap" style="margin-bottom:12px;" aria-label="Zoom quick actions">
         ${isStaff ? `
           <button type="button" class="cm-chip active-blue" id="hub-quick-new-shortcut">New Meeting</button>
           <button type="button" class="cm-chip" id="hub-join-meeting">Join with Code</button>
@@ -622,7 +622,7 @@ export async function renderMeetingsPage(container, ctx) {
         </div>
       </div>
 
-      <div class="cm-chip-rail" role="tablist" aria-label="Meeting sections">
+      <div class="cm-chip-rail cm-chip-wrap" role="tablist" aria-label="Meeting sections">
         <button type="button" role="tab" aria-selected="${activeTab === 'upcoming'}" class="cm-chip ${activeTab === 'upcoming' ? 'active' : ''}" data-mtg-tab="upcoming">
           Live &amp; Upcoming (${activeMeetings.length})
         </button>

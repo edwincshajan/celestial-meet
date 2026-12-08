@@ -125,8 +125,8 @@ function renderAuthenticatedShell(pathname, query) {
       <div class="app-main-col">
         <header class="topbar">
           <div class="topbar-left">
-            <button type="button" class="mobile-menu-btn" id="tb-mobile-back" aria-label="Back to Settings" style="border-radius:999px;padding:5px 12px;">← Settings</button>
-            <span class="topbar-title">Celestial Meet · <strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
+            <button type="button" class="mobile-menu-btn" id="sb-open-btn" aria-label="Open workspace navigation">☰ Menu</button>
+            <span class="topbar-title"><span class="topbar-brand-prefix">Celestial Meet · </span><strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
           </div>
           <div class="topbar-right">
             ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-dark btn-sm tb-install-pill" style="border-color:#303445;" id="tb-install-btn">Get App</button>`}

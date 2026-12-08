@@ -125,6 +125,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
           </div>
         </div>
       </header>
+      <div class="auth-page-backdrop">
       <main id="main-content" class="auth-main">
         ${activeUser ? `
           <div class="card-soft-blue" style="margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -147,11 +148,12 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
               </div>
 
               <div class="cm-auth-header">
-                <h1>${isSignIn ? 'Welcome Back to Celestial Meet' : 'Create an account'}</h1>
+                <span class="badge badge-blue" style="margin-bottom:10px;font-size:10.5px;">${isSignIn ? 'WORKSPACE SIGN IN' : 'NEW ACCOUNT'}</span>
+                <h1>${isSignIn ? 'Welcome back' : 'Create your account'}</h1>
                 <p>
                   ${isSignIn
-                    ? 'Enter your email and password to continue'
-                    : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin-top">Login</button>`}
+                    ? 'Enter your credentials to enter Celestial Meet'
+                    : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin-top">Sign In</button>`}
                 </p>
               </div>
 
@@ -193,14 +195,16 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                 </button>
               </form>
 
-              <div class="auth-divider" style="margin:20px 0 12px;">${isSignIn ? 'Or Login with' : 'Or Sign up with'}</div>
+              <div class="auth-divider" style="margin:20px 0 14px;">${isSignIn ? 'Or continue with' : 'Or sign up with'}</div>
 
-              <div class="cm-social-row" aria-label="Single Sign-On providers">
-                <button type="button" class="cm-social-tile" id="btn-oauth-google" title="Continue with Google" aria-label="Continue with Google">
+              <div class="oauth-stack cm-oauth-pills" aria-label="Single Sign-On providers">
+                <button type="button" class="btn btn-oauth-google cm-pill-btn" id="btn-oauth-google" title="Continue with Google" aria-label="Continue with Google">
                   ${GOOGLE_SVG}
+                  <span>Google</span>
                 </button>
-                <button type="button" class="cm-social-tile" id="btn-oauth-apple" title="Continue with Apple" aria-label="Continue with Apple">
+                <button type="button" class="btn btn-oauth-apple cm-pill-btn" id="btn-oauth-apple" title="Continue with Apple" aria-label="Continue with Apple">
                   ${APPLE_SVG}
+                  <span>Apple</span>
                 </button>
               </div>
               ${(providers.google.configured || providers.apple.configured) ? `
@@ -295,6 +299,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
           </aside>
         </div>
       </main>
+      </div>
     `;
 
     const switchMode = (nextMode) => {

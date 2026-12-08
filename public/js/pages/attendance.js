@@ -51,7 +51,7 @@ export async function renderAttendancePage(container, ctx) {
           </div>
         </div>
 
-        <div class="stat-grid" style="margin-bottom:18px;">
+        <div class="stats-grid" style="margin-bottom:18px;">
           <div class="stat-card">
             <div class="stat-label">Attendance Rate</div>
             <div class="stat-value" style="color:var(--cm-blue);">${summary.attendanceRate}%</div>
@@ -178,7 +178,7 @@ export async function renderAttendancePage(container, ctx) {
         </div>
       </div>
 
-      <div class="stat-grid" style="margin-bottom:18px;">
+      <div class="stats-grid" style="margin-bottom:18px;">
         <div class="stat-card">
           <div class="stat-label">Attendance Rate</div>
           <div class="stat-value" style="color:var(--cm-blue);">${summary.attendanceRate}%</div>

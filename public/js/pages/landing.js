@@ -82,7 +82,6 @@ export function renderLandingPage(root, ctx) {
             </div>
             <div style="width:100%;display:flex;flex-direction:column;gap:12px;">
               <button type="button" class="btn btn-primary cm-pill-btn-lg" id="mob-splash-next" style="width:100%;">Get Started</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="mob-splash-site" style="color:#9CA4B5;">Open Full Website</button>
             </div>
           </div>
         </main>
@@ -91,19 +90,14 @@ export function renderLandingPage(root, ctx) {
         mobileView = 'welcome';
         draw();
       });
-      document.getElementById('mob-splash-site')?.addEventListener('click', () => {
-        mobileView = 'full';
-        draw();
-      });
       return;
     }
 
     if (mobileView === 'welcome') {
       root.innerHTML = `
         <main id="main-content" class="cm-mobile-welcome">
-          <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
+          <div style="width:100%;display:flex;justify-content:center;align-items:center;">
             ${renderLogo({ darkBg: false })}
-            <button type="button" class="btn btn-ghost btn-sm" id="mob-welcome-site" style="font-size:12px;">Website</button>
           </div>
           <div class="cm-welcome-center">
             <svg width="144" height="108" viewBox="0 0 144 108" fill="none" aria-hidden="true">
@@ -128,10 +122,6 @@ export function renderLandingPage(root, ctx) {
       document.getElementById('mob-welcome-register')?.addEventListener('click', () => navigate('/register'));
       document.getElementById('mob-welcome-signin')?.addEventListener('click', () => navigate('/signin'));
       document.getElementById('mob-welcome-join')?.addEventListener('click', () => navigate('/signin'));
-      document.getElementById('mob-welcome-site')?.addEventListener('click', () => {
-        mobileView = 'full';
-        draw();
-      });
       return;
     }
 
@@ -175,55 +165,74 @@ export function renderLandingPage(root, ctx) {
 
       <main id="main-content">
         <section class="hero">
-          <div class="hero-inner-centered">
-            <div class="hero-tagline">
-              <span class="pulse-dot" style="background:var(--cm-blue);"></span>
-              Connect. Learn. Achieve.
+          <div class="hero-inner-modern">
+            <div class="hero-copy-col">
+              <div class="hero-tagline">
+                <span class="pulse-dot" style="background:var(--cm-blue);"></span>
+                Connect · Learn · Achieve
+              </div>
+              <h1>Meet, teach, and assess in one calm workspace.</h1>
+              <p class="hero-lead">Host crystal-clear HD video classrooms, collaborate in real-time team chat, run server-timed online exams, and organize campus mail and calendar—unified in Celestial Meet.</p>
+              <div class="hero-cta-row">
+                <button class="btn btn-primary cm-pill-btn-lg hero-cta-primary" id="hero-create-meeting">Host a Meeting</button>
+                <button class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #1E2534;" id="hero-join-code">Join with Code</button>
+                <button type="button" class="btn btn-ghost cm-pill-btn-lg hero-cta-mobile-btn" id="hero-install-mobile">${renderIcon('mobile', 15)} Get Mobile App</button>
+              </div>
+              <div class="hero-trust-strip" aria-label="Platform highlights">
+                <span>✓ WebRTC HD Classrooms</span>
+                <span>✓ Automatic Attendance</span>
+                <span>✓ Protected Study Notes</span>
+                <span>✓ iOS &amp; Android Ready</span>
+              </div>
             </div>
-            <h1>Meet, teach, and assess in one calm workspace.</h1>
-            <p class="hero-lead">Host crystal-clear HD video classrooms, collaborate in instant team chat, run timed online exams, and share protected study notes—all in Celestial Meet.</p>
-            <div class="hero-cta-row">
-              <button class="btn btn-primary cm-pill-btn-lg hero-cta-primary" id="hero-create-meeting">Host a Meeting</button>
-              <button class="btn btn-secondary cm-pill-btn-lg" style="border:1.5px solid #1E2534;" id="hero-join-code">Join with Code</button>
-              <button type="button" class="btn btn-secondary cm-pill-btn-lg" id="hero-install-mobile">${renderIcon('mobile', 15)} Get Mobile App</button>
-            </div>
 
-            <div class="hero-quick-dock" aria-label="Workspace quick access">
-              <button type="button" class="hero-light-tile" data-suite-route="/app/meetings">
-                <span class="hero-light-icon blue">${renderIcon('meetings', 18)}</span>
-                <div class="hero-light-copy">
-                  <strong>Live Classrooms</strong>
-                  <span>HD video &amp; whiteboard</span>
+            <div class="hero-preview-card" aria-label="Workspace modules preview">
+              <div class="hero-preview-top">
+                <div class="hero-preview-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+                <span class="hero-preview-domain">celestial-meet.app · Unified Suite</span>
+                <span class="badge badge-blue" style="font-size:10.5px;">LIVE WORKSPACE</span>
+              </div>
+              <div class="hero-preview-grid">
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/meetings">
+                  <div class="hero-preview-tile-head">
+                    <span class="hero-light-icon blue">${renderIcon('meetings', 18)}</span>
+                    <span class="badge badge-red" style="font-size:10px;">LIVE</span>
+                  </div>
+                  <strong>Meetings &amp; Whiteboard</strong>
+                  <span>Waiting rooms, co-host controls, recording &amp; canvas</span>
+                </button>
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/chat">
+                  <div class="hero-preview-tile-head">
+                    <span class="hero-light-icon dark">${renderIcon('chat', 18)}</span>
+                    <span class="badge badge-blue" style="font-size:10px;">CHAT</span>
+                  </div>
+                  <strong>Team Chat &amp; DMs</strong>
+                  <span>Course channels, replies, reactions &amp; 1-click calls</span>
+                </button>
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/exams">
+                  <div class="hero-preview-tile-head">
+                    <span class="hero-light-icon red">${renderIcon('exams', 18)}</span>
+                    <span class="badge badge-red" style="font-size:10px;">EXAM</span>
+                  </div>
+                  <strong>Timed Online Exams</strong>
+                  <span>Server timers, autosave, calculator &amp; instant grading</span>
+                </button>
+                <button type="button" class="hero-preview-tile" data-suite-route="/app/mail">
+                  <div class="hero-preview-tile-head">
+                    <span class="hero-light-icon soft">${renderIcon('mail', 18)}</span>
+                    <span class="badge badge-neutral" style="font-size:10px;">MAIL</span>
+                  </div>
+                  <strong>Mail &amp; Calendar</strong>
+                  <span>Full-screen inbox, scheduling &amp; study notes</span>
+                </button>
+              </div>
+              <div class="hero-preview-foot">
+                <div class="hero-preview-session">
+                  <span class="pulse-dot" style="background:var(--cm-green);"></span>
+                  <span><strong>CS 301 Seminar</strong> · Room <code>CS30-LIVE</code></span>
                 </div>
-                <span class="badge badge-red" style="font-size:10px;">LIVE</span>
-              </button>
-
-              <button type="button" class="hero-light-tile" data-suite-route="/app/chat">
-                <span class="hero-light-icon dark">${renderIcon('chat', 18)}</span>
-                <div class="hero-light-copy">
-                  <strong>Team Chat</strong>
-                  <span>Channels &amp; messaging</span>
-                </div>
-                <span class="badge badge-blue" style="font-size:10px;">CHAT</span>
-              </button>
-
-              <button type="button" class="hero-light-tile" data-suite-route="/app/exams">
-                <span class="hero-light-icon red">${renderIcon('exams', 18)}</span>
-                <div class="hero-light-copy">
-                  <strong>Online Exams</strong>
-                  <span>Timed &amp; auto-graded</span>
-                </div>
-                <span class="badge badge-red" style="font-size:10px;">EXAM</span>
-              </button>
-
-              <button type="button" class="hero-light-tile" data-suite-route="/app/library?category=protected_notes">
-                <span class="hero-light-icon soft">${renderIcon('library', 18)}</span>
-                <div class="hero-light-copy">
-                  <strong>Digital Library</strong>
-                  <span>Protected study notes</span>
-                </div>
-                <span class="badge badge-neutral" style="font-size:10px;">NOTES</span>
-              </button>
+                <button type="button" class="btn btn-dark btn-sm cm-pill-btn" data-suite-route="/app">Open Workspace →</button>
+              </div>
             </div>
           </div>
         </section>
