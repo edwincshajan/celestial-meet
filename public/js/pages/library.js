@@ -1,4 +1,4 @@
-import { apiFetch, esc, formatBytes, showToast } from '../api.js';
+import { apiFetch, esc, formatBytes, renderThemeToggleBtn, showToast } from '../api.js';
 import { renderIcon } from '../components/logo.js';
 
 export async function renderLibraryPage(container, ctx) {
@@ -306,6 +306,7 @@ export async function renderLibraryPage(container, ctx) {
               </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
+              ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
               <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="lib-reader-bmk">
                 ${activeResource.is_bookmarked ? '♥ Saved' : '♡ Bookmark'}
               </button>
@@ -434,6 +435,7 @@ export async function renderLibraryPage(container, ctx) {
           </div>
         </div>
         <div class="cm-home-actions">
+          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
           ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="lib-toggle-upload">+ Add</button>` : ''}
         </div>
       </header>

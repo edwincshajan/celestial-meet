@@ -1,4 +1,4 @@
-import { apiFetch, esc, setCsrfToken, showToast } from '../api.js';
+import { apiFetch, esc, renderThemeToggleBtn, setCsrfToken, showToast } from '../api.js';
 import { renderIcon } from '../components/logo.js';
 import { openMobileInstallModal } from '../components/pwaInstall.js';
 
@@ -101,9 +101,12 @@ export function renderProfilePage(container, ctx) {
             ${renderIcon('chevronLeft', 18)}
           </button>
           <h1>${settingsExpanded ? 'App Settings' : 'My Profile'}</h1>
-          <button type="button" class="cm-icon-circle-btn ${settingsExpanded ? 'active' : ''}" id="prof-settings-btn" style="${settingsExpanded ? 'background:var(--cm-blue);color:#fff;border-color:var(--cm-blue);' : ''}" aria-label="Settings">
-            ${renderIcon('settings', 18)}
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
+            <button type="button" class="cm-icon-circle-btn ${settingsExpanded ? 'active' : ''}" id="prof-settings-btn" style="${settingsExpanded ? 'background:var(--cm-blue);color:#fff;border-color:var(--cm-blue);' : ''}" aria-label="Settings">
+              ${renderIcon('settings', 18)}
+            </button>
+          </div>
         </div>
 
         <div class="cm-profile-hero">

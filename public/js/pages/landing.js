@@ -1,4 +1,4 @@
-import { esc } from '../api.js';
+import { esc, renderThemeToggleBtn } from '../api.js';
 import { renderIcon, renderLogo } from '../components/logo.js';
 import { getPwaStatus, openMobileInstallModal } from '../components/pwaInstall.js';
 
@@ -7,13 +7,13 @@ const SUITE_MODULES = [
   { id: 'chat', route: '/app/chat', title: 'Chat', category: 'Communication', icon: 'chat', tone: 'blue', desc: 'Connect learners and educators across course channels and live sessions with instant messaging.' },
   { id: 'mail', route: '/app/mail', title: 'Mail & Calendar', category: 'Communication', icon: 'mail', tone: 'blue', desc: 'Coordinate course inbox threads alongside your academic calendar and event reminders.' },
   { id: 'scheduler', route: '/app/scheduler', title: 'Schedule', category: 'Communication', icon: 'scheduler', tone: 'blue', desc: 'Share availability windows and let students or external guests book rooms automatically.' },
-  { id: 'whiteboard', route: '/app/meetings', title: 'Live Meeting Whiteboard', category: 'Productivity', icon: 'whiteboard', tone: 'black', desc: 'Collaborate inside live meetings on a synced digital canvas with shapes, arrows, notes, and PNG export.' },
-  { id: 'videos', route: '/app/videos', title: 'Video Management', category: 'Productivity', icon: 'videos', tone: 'black', desc: 'Organize class recordings and seminar replays into curated channels.' },
-  { id: 'visitors', route: '/app/visitors', title: 'Visitor Management', category: 'Spaces', icon: 'visitors', tone: 'black', desc: 'Issue time-bound guest passes and manage check-in/check-out logs for campus visitors.' },
+  { id: 'whiteboard', route: '/app/meetings', title: 'Live Meeting Whiteboard', category: 'Productivity', icon: 'whiteboard', tone: 'blue', desc: 'Collaborate inside live meetings on a synced digital canvas with shapes, arrows, notes, and PNG export.' },
+  { id: 'videos', route: '/app/videos', title: 'Video Management', category: 'Productivity', icon: 'videos', tone: 'blue', desc: 'Organize class recordings and seminar replays into curated channels.' },
+  { id: 'visitors', route: '/app/visitors', title: 'Visitor Management', category: 'Spaces', icon: 'visitors', tone: 'blue', desc: 'Issue time-bound guest passes and manage check-in/check-out logs for campus visitors.' },
   { id: 'exams', route: '/app/exams', title: 'Online Exams', category: 'Assessment', icon: 'exams', tone: 'red', desc: 'Distraction-free exam workspace with server-side timers, autosave, grading, and audit logs.' },
   { id: 'attendance', route: '/app/attendance', title: 'Attendance Tracker', category: 'Assessment', icon: 'attendance', tone: 'blue', desc: 'Real-time meeting check-ins, session durations, instant roll call, and CSV export.' },
-  { id: 'library', route: '/app/library', title: 'Digital Library', category: 'Knowledge', icon: 'library', tone: 'blue', desc: 'Searchable books, guides, and view-only protected digital notes with full-page preview.' },
-  { id: 'admin', route: '/app/admin', title: 'Security & Audit', category: 'Governance', icon: 'admin', tone: 'black', desc: 'Manage roles, review security audit trails, and inspect WebRTC relay & storage diagnostics.' },
+  { id: 'library', route: '/app/library', title: 'Digital Library', category: 'Knowledge', icon: 'library', tone: 'blue', desc: 'Searchable books, guides, and view-only protected digital notes with full-page reader.' },
+  { id: 'admin', route: '/app/admin', title: 'Security & Audit', category: 'Governance', icon: 'admin', tone: 'blue', desc: 'Manage roles, review security audit trails, and inspect WebRTC relay & storage diagnostics.' },
 ];
 
 const INFO_MODALS = {
@@ -72,7 +72,8 @@ export function renderLandingPage(root, ctx) {
     if (mobileView === 'splash') {
       root.innerHTML = `
         <main id="main-content" class="cm-mobile-splash">
-          <div class="cm-splash-dome">
+          <div class="cm-splash-dome" style="position:relative;">
+            <div style="position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:16px;">${renderThemeToggleBtn()}</div>
             <div style="transform:scale(1.12);">${renderLogo({ darkBg: true })}</div>
           </div>
           <div class="cm-splash-body">
@@ -125,8 +126,9 @@ export function renderLandingPage(root, ctx) {
     if (mobileView === 'welcome') {
       root.innerHTML = `
         <main id="main-content" class="cm-mobile-welcome">
-          <div style="width:100%;display:flex;justify-content:center;align-items:center;">
+          <div style="width:100%;display:flex;justify-content:space-between;align-items:center;">
             ${renderLogo({ darkBg: false })}
+            ${renderThemeToggleBtn()}
           </div>
           <div class="cm-welcome-center">
             <svg width="144" height="108" viewBox="0 0 144 108" fill="none" aria-hidden="true">
@@ -172,6 +174,7 @@ export function renderLandingPage(root, ctx) {
             <a href="#security">Security</a>
           </nav>
           <div class="landing-actions">
+            ${renderThemeToggleBtn()}
             ${user
               ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-workspace-btn">Go to Workspace</button>`
               : `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:8px 16px;" id="landing-signin-btn">Sign In</button>

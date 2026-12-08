@@ -1,4 +1,4 @@
-import { apiFetch, esc, setCsrfToken, showToast } from './api.js';
+import { apiFetch, esc, initThemeSystem, renderThemeToggleBtn, setCsrfToken, showToast } from './api.js';
 import { renderIcon, renderLogo } from './components/logo.js';
 import { getPwaStatus, initPwaRuntime, openMobileInstallModal, renderMobileAppPage } from './components/pwaInstall.js';
 import { renderAdminPage } from './pages/admin.js';
@@ -129,6 +129,7 @@ function renderAuthenticatedShell(pathname, query) {
             <span class="topbar-title"><span class="topbar-brand-prefix">Celestial Meet · </span><strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
           </div>
           <div class="topbar-right">
+            ${renderThemeToggleBtn()}
             ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-secondary btn-sm tb-install-pill" id="tb-install-btn">Get App</button>`}
             <button type="button" class="topbar-user-pill" id="tb-profile-btn" style="cursor:pointer;" title="Open My Profile">
               <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};">${esc(currentUser.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())}</span>
@@ -335,5 +336,6 @@ window.addEventListener('popstate', renderRoute);
 window.addEventListener('online', () => { const s = document.getElementById('offline-strip'); if (s) s.style.display = 'none'; });
 window.addEventListener('offline', () => { const s = document.getElementById('offline-strip'); if (s) s.style.display = 'block'; });
 
+initThemeSystem();
 initPwaRuntime();
 renderRoute();

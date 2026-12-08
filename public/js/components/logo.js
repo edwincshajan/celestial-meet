@@ -1,4 +1,6 @@
 export function renderLogo({ darkBg = true, compact = false } = {}) {
+  const wordCls = darkBg ? 'cm-logo-word on-dark' : 'cm-logo-word';
+  const subCls = darkBg ? 'cm-logo-sub on-dark' : 'cm-logo-sub';
   const wordColor = darkBg ? '#FFFFFF' : '#0B0B0F';
   const subColor = darkBg ? '#9CA4B5' : '#525866';
   const tileBg = darkBg ? '' : `<rect width="32" height="32" rx="8" fill="#0B0B0F" />`;
@@ -14,8 +16,8 @@ export function renderLogo({ darkBg = true, compact = false } = {}) {
         compact
           ? ''
           : `<span style="display:flex;flex-direction:column;">
-              <strong style="font-size:16px;font-weight:700;letter-spacing:-0.02em;color:${wordColor};">Celestial Meet</strong>
-              <span style="font-size:10.5px;font-weight:600;color:${subColor};letter-spacing:0.03em;">Connect. Learn. Achieve.</span>
+              <strong class="${wordCls}" style="font-size:16px;font-weight:700;letter-spacing:-0.02em;color:${wordColor};">Celestial Meet</strong>
+              <span class="${subCls}" style="font-size:10.5px;font-weight:600;color:${subColor};letter-spacing:0.03em;">Connect. Learn. Achieve.</span>
             </span>`
       }
     </span>

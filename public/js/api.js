@@ -86,3 +86,63 @@ export function formatBytes(bytes) {
   }
   return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
 }
+
+export function getTheme() {
+  try {
+    return localStorage.getItem('cm_theme') === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+function themeButtonInner(theme) {
+  const isDark = theme === 'dark';
+  const sunSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+  const moonSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+  return `${isDark ? sunSvg : moonSvg}<span class="cm-theme-lbl">${isDark ? 'Light' : 'Dark'}</span>`;
+}
+
+export function syncThemeToggles(theme = getTheme()) {
+  const isDark = theme === 'dark';
+  document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+    btn.innerHTML = themeButtonInner(theme);
+    btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    btn.setAttribute('aria-label', isDark ? 'Switch to light theme' : 'Switch to dark theme');
+    btn.setAttribute('title', isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode');
+  });
+}
+
+export function applyTheme(theme) {
+  const resolved = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', resolved);
+  try {
+    localStorage.setItem('cm_theme', resolved);
+  } catch { /* ignore storage quota errors */ }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#090C14' : '#FFFFFF');
+  syncThemeToggles(resolved);
+  return resolved;
+}
+
+export function toggleTheme() {
+  return applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+}
+
+export function renderThemeToggleBtn({ extraClass = '' } = {}) {
+  const theme = getTheme();
+  const isDark = theme === 'dark';
+  return `<button type="button" class="cm-theme-toggle ${extraClass}" data-theme-toggle aria-pressed="${isDark ? 'true' : 'false'}" aria-label="${isDark ? 'Switch to light theme' : 'Switch to dark theme'}" title="${isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}">${themeButtonInner(theme)}</button>`;
+}
+
+let themeListenersBound = false;
+export function initThemeSystem() {
+  applyTheme(getTheme());
+  if (themeListenersBound) return;
+  themeListenersBound = true;
+  document.addEventListener('click', (ev) => {
+    const btn = ev.target?.closest?.('[data-theme-toggle]');
+    if (!btn) return;
+    ev.preventDefault();
+    toggleTheme();
+  });
+}

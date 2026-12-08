@@ -1,4 +1,4 @@
-import { apiFetch, esc, formatBytes, formatDateTime, showToast } from '../api.js';
+import { apiFetch, esc, formatBytes, formatDateTime, renderThemeToggleBtn, showToast } from '../api.js';
 
 function initials(name) {
   return String(name || 'C').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -487,9 +487,12 @@ export async function renderChatPage(container, ctx) {
                 <button type="button" class="tg-light-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>
                 <strong style="font-size:18px;font-weight:800;color:var(--cm-text);letter-spacing:-0.01em;">Chats</strong>
               </div>
-              <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:6px 12px;font-size:12px;" id="tg-new-chat-btn" aria-label="Start New Chat">
-                ${newChatOpen ? '✕ Close' : '+ New Chat'}
-              </button>
+              <div style="display:flex;align-items:center;gap:6px;">
+                ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
+                <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:6px 12px;font-size:12px;" id="tg-new-chat-btn" aria-label="Start New Chat">
+                  ${newChatOpen ? '✕ Close' : '+ New Chat'}
+                </button>
+              </div>
             </div>
             <input id="chat-filter-inp" class="tg-search-input" placeholder="Search chats or people…" value="${esc(channelFilter)}" aria-label="Search chats" />
           </div>

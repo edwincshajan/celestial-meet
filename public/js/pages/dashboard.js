@@ -1,4 +1,4 @@
-import { apiFetch, esc, formatDateTime, showToast } from '../api.js';
+import { apiFetch, esc, formatDateTime, renderThemeToggleBtn, showToast } from '../api.js';
 import { renderIcon } from '../components/logo.js';
 import { openMobileInstallModal } from '../components/pwaInstall.js';
 
@@ -112,6 +112,7 @@ export async function renderDashboardPage(container, ctx) {
           </div>
         </div>
         <div class="cm-home-actions">
+          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
           <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:7px 14px;" id="dash-share-btn">
             Share Link
           </button>

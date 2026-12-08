@@ -1,4 +1,4 @@
-import { apiFetch, esc, setCsrfToken, showToast } from '../api.js';
+import { apiFetch, esc, renderThemeToggleBtn, setCsrfToken, showToast } from '../api.js';
 import { renderIcon, renderLogo } from '../components/logo.js';
 
 export async function renderAuthPage(root, ctx, mode = 'signin') {
@@ -121,6 +121,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         <div class="landing-header-inner">
           <a href="/" id="auth-home-link" style="text-decoration:none;">${renderLogo({ darkBg: false })}</a>
           <div style="display:flex;align-items:center;gap:10px;">
+            ${renderThemeToggleBtn()}
             <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="white-space:nowrap;flex-shrink:0;" id="auth-back-btn">← Home</button>
           </div>
         </div>
@@ -142,6 +143,9 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         <div class="auth-split-grid">
           <section class="cm-auth-card" style="display:flex;flex-direction:column;justify-content:space-between;">
             <div>
+              <div class="cm-mob-only-btn" style="justify-content:flex-end;width:100%;margin-bottom:8px;">
+                ${renderThemeToggleBtn()}
+              </div>
               <div class="auth-segmented" role="tablist" aria-label="Authentication mode" style="border-radius:999px;padding:4px;">
                 <button type="button" role="tab" aria-selected="${isSignIn}" class="auth-seg-btn ${isSignIn ? 'active' : ''}" id="tab-signin" style="border-radius:999px;">Sign In</button>
                 <button type="button" role="tab" aria-selected="${!isSignIn}" class="auth-seg-btn ${!isSignIn ? 'active' : ''}" id="tab-register" style="border-radius:999px;">Sign Up</button>
