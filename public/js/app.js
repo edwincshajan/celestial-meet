@@ -72,7 +72,7 @@ function renderAuthenticatedShell(pathname, query) {
     pathname.startsWith('/app/chat') ||
     pathname.startsWith('/app/profile')
   );
-  const isChatFull = pathname.startsWith('/app/chat');
+  const isChatFull = pathname.startsWith('/app/chat') || pathname.startsWith('/app/mail');
   const isBookmarkedView = pathname.startsWith('/app/library') && query?.get('bookmarked') === '1';
 
   const renderNavBtn = (item) => {

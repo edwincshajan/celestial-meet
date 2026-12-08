@@ -675,7 +675,7 @@ export async function renderMailPage(container, ctx) {
   let dir = [];
   let selectedId = null;
   let mailQuery = '';
-  let showComposeModal = false;
+  let composeOpen = false;
   let replyDraft = null;
   let mobileReaderOpen = false;
 
@@ -687,80 +687,6 @@ export async function renderMailPage(container, ctx) {
       selectedId = messages[0]?.id || null;
     }
     draw();
-  }
-
-  function closeComposeModal() {
-    showComposeModal = false;
-    replyDraft = null;
-    document.getElementById('mail-compose-modal')?.remove();
-  }
-
-  function openComposeModal() {
-    document.getElementById('mail-compose-modal')?.remove();
-    if (!showComposeModal) return;
-
-    const backdrop = document.createElement('div');
-    backdrop.id = 'mail-compose-modal';
-    backdrop.className = 'modal-backdrop';
-    backdrop.innerHTML = `
-      <div class="modal-card" style="max-width:600px;" role="dialog" aria-modal="true" aria-labelledby="mail-modal-title">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <div>
-            <span class="badge badge-blue">Direct Mail</span>
-            <h2 id="mail-modal-title" style="margin:6px 0 0;font-size:20px;">${replyDraft ? 'Reply to Message' : 'Compose Academic Mail'}</h2>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="close-mail-modal" aria-label="Close">✕</button>
-        </div>
-        <form id="mail-compose-form" class="form-grid">
-          <div class="field">
-            <label for="mail-to">Recipient</label>
-            <select id="mail-to" class="select">
-              ${dir.map((u) => `<option value="${esc(u.email)}" ${replyDraft?.toEmail === u.email ? 'selected' : ''}>${esc(u.name)} (${esc(u.role)}) — ${esc(u.email)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field">
-            <label for="mail-sub">Subject</label>
-            <input id="mail-sub" class="input" required value="${esc(replyDraft?.subject || '')}" placeholder="Office hours follow-up" />
-          </div>
-          <div class="field">
-            <label for="mail-body">Message</label>
-            <textarea id="mail-body" class="textarea" style="min-height:130px;" required placeholder="Write your message…">${esc(replyDraft?.body || '')}</textarea>
-          </div>
-          <div style="display:flex;justify-content:flex-end;gap:10px;">
-            <button type="button" class="btn btn-secondary" id="cancel-mail-modal">Cancel</button>
-            <button type="submit" class="btn btn-primary">Send Mail</button>
-          </div>
-        </form>
-      </div>
-    `;
-    document.body.appendChild(backdrop);
-
-    const close = () => { document.removeEventListener('keydown', onEsc); closeComposeModal(); };
-    const onEsc = (e) => { if (e.key === 'Escape') close(); };
-    document.addEventListener('keydown', onEsc);
-    backdrop.querySelector('#close-mail-modal').addEventListener('click', close);
-    backdrop.querySelector('#cancel-mail-modal').addEventListener('click', close);
-    backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
-
-    backdrop.querySelector('#mail-compose-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      try {
-        await apiFetch('/api/mail', {
-          method: 'POST',
-          json: {
-            recipientEmail: backdrop.querySelector('#mail-to').value,
-            subject: backdrop.querySelector('#mail-sub').value,
-            body: backdrop.querySelector('#mail-body').value,
-          },
-        });
-        close();
-        showToast('Message sent!');
-        box = 'sent';
-        await load();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    });
   }
 
   function formatShortMailDate(iso) {
@@ -778,87 +704,154 @@ export async function renderMailPage(container, ctx) {
     return palette[hash % palette.length];
   }
 
+  function openComposeView(draft = null) {
+    replyDraft = draft;
+    composeOpen = true;
+    mobileReaderOpen = true;
+    draw();
+    requestAnimationFrame(() => {
+      if (draft?.toEmail) document.getElementById('mail-sub')?.focus();
+      else document.getElementById('mail-to')?.focus();
+    });
+  }
+
   function draw() {
     const visible = messages.filter((m) => {
       if (!mailQuery) return true;
       const hay = `${m.subject} ${m.other_name} ${m.other_email} ${m.body}`.toLowerCase();
       return hay.includes(mailQuery.toLowerCase());
     });
-    const activeMsg = visible.find((m) => m.id === selectedId) || visible[0] || null;
+    const activeMsg = !composeOpen ? (visible.find((m) => m.id === selectedId) || visible[0] || null) : null;
     const unreadCount = box === 'inbox' ? messages.filter((m) => !m.is_read).length : 0;
 
     container.innerHTML = `
-      <div class="mail-hero">
-        <div class="mail-hero-text">
-          <span class="badge badge-blue">DIRECT ACADEMIC MAIL</span>
-          <h1>Mail &amp; Announcements</h1>
-          <p>Course announcements, faculty notices, and direct academic correspondence.</p>
-        </div>
-        <div class="mail-hero-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="mail-open-compose">+ Compose Mail</button>
-          <button type="button" class="btn btn-secondary btn-sm mail-hero-ghost" id="mail-goto-chat">Team Chat</button>
-          <button type="button" class="btn btn-secondary btn-sm mail-hero-ghost" id="mail-goto-cal">Calendar</button>
-        </div>
-      </div>
-
-      <div class="mail-workspace ${mobileReaderOpen ? 'mobile-reader-open' : ''}">
-        <div class="mail-toolbar">
-          <div class="mail-tabs" role="tablist" aria-label="Mail folders">
-            ${[
-              { id: 'inbox', label: 'Inbox', badge: unreadCount || messages.length },
-              { id: 'sent', label: 'Sent', badge: box === 'sent' ? messages.length : null },
-              { id: 'archived', label: 'Archived', badge: box === 'archived' ? messages.length : null },
-            ].map((f) => `
-              <button type="button" class="mail-tab ${box === f.id ? 'active' : ''}" data-box="${f.id}" role="tab" aria-selected="${box === f.id ? 'true' : 'false'}">
-                <span>${f.label}</span>
-                ${box === f.id ? `<span class="mail-tab-count">${f.badge}</span>` : ''}
-              </button>
-            `).join('')}
+      <div class="mail-shell ${mobileReaderOpen ? 'mobile-reader-open' : ''}">
+        <header class="mail-topbar">
+          <div class="mail-topbar-left">
+            <strong style="font-size:17px;letter-spacing:-0.02em;color:var(--cm-black);">Mail</strong>
+            <div class="mail-mobile-folders" role="tablist" aria-label="Mail folders">
+              ${[
+                { id: 'inbox', label: 'Inbox', badge: unreadCount || null },
+                { id: 'sent', label: 'Sent', badge: null },
+                { id: 'archived', label: 'Archived', badge: null },
+              ].map((f) => `
+                <button type="button" class="mail-tab ${box === f.id ? 'active' : ''}" data-box="${f.id}" role="tab" aria-selected="${box === f.id ? 'true' : 'false'}">
+                  <span>${f.label}</span>
+                  ${f.badge ? `<span class="mail-tab-count">${f.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
           </div>
 
           <div class="mail-search-wrap">
             <span class="mail-search-ico" aria-hidden="true">🔍</span>
-            <input id="mail-search-inp" class="mail-search-input" placeholder="Search sender, subject, or body…" value="${esc(mailQuery)}" aria-label="Search mail" />
+            <input id="mail-search-inp" class="mail-search-input" placeholder="Search mail by sender, subject, or message…" value="${esc(mailQuery)}" aria-label="Search mail" />
             ${mailQuery ? `<button type="button" class="mail-search-clear" id="mail-clear-search" aria-label="Clear search">✕</button>` : ''}
           </div>
-        </div>
 
-        <section class="mail-split-pane" aria-label="Mail messages">
-          <div class="mail-list-col">
+          <div class="mail-topbar-actions">
+            <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="mail-refresh-btn">Refresh</button>
+            <button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-chat">Team Chat</button>
+            <button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-cal">Calendar</button>
+            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="mail-open-compose">+ Compose</button>
+          </div>
+        </header>
+
+        <div class="mail-body-grid">
+          <aside class="mail-rail" aria-label="Mailbox folders">
+            <button type="button" class="btn btn-primary cm-pill-btn" style="width:100%;justify-content:center;padding:10px 16px;" id="mail-rail-compose">
+              + Compose Mail
+            </button>
+            <div class="mail-rail-nav" role="tablist" aria-label="Folders">
+              ${[
+                { id: 'inbox', label: 'Inbox', count: box === 'inbox' ? (unreadCount || messages.length) : null },
+                { id: 'sent', label: 'Sent', count: box === 'sent' ? messages.length : null },
+                { id: 'archived', label: 'Archived', count: box === 'archived' ? messages.length : null },
+              ].map((f) => `
+                <button type="button" class="mail-rail-btn ${box === f.id && !composeOpen ? 'active' : ''}" data-box="${f.id}">
+                  <span>${f.label}</span>
+                  ${f.count !== null ? `<span class="mail-rail-badge">${f.count}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="mail-rail-contacts">
+              <div class="mail-rail-label">Quick Message</div>
+              ${dir.slice(0, 6).map((u) => `
+                <button type="button" class="mail-contact-chip" data-compose-to="${esc(u.email)}">
+                  <span class="mail-item-avatar" style="width:24px;height:24px;font-size:10px;margin-top:0;background:${avatarBgFor(u.name)};">${esc(initials(u.name))}</span>
+                  <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(u.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </aside>
+
+          <div class="mail-list-col" aria-label="Mail list">
             <div class="mail-list-header">
               <span>${box[0].toUpperCase() + box.slice(1)}</span>
               <span class="mail-list-meta">${visible.length} ${visible.length === 1 ? 'message' : 'messages'}</span>
             </div>
-            ${visible.length === 0 ? `
-              <div class="mail-empty-col">
-                <div style="font-size:24px;margin-bottom:6px;">✉️</div>
-                <strong>No messages in ${esc(box)}</strong>
-                <span>${mailQuery ? 'Try adjusting your search filter.' : 'Compose a message to start a thread.'}</span>
-              </div>
-            ` : visible.map((m) => `
-              <button type="button" class="mail-list-item ${activeMsg?.id === m.id ? 'active' : ''} ${box === 'inbox' && !m.is_read ? 'unread' : ''}" data-sel-mail="${esc(m.id)}">
-                <span class="mail-item-avatar" style="background:${avatarBgFor(m.other_name)};">${esc(initials(m.other_name))}</span>
-                <span class="mail-item-content">
-                  <span class="mail-item-top">
-                    <strong class="mail-item-sender">${esc(m.other_name)}</strong>
-                    <span class="mail-item-date">${esc(formatShortMailDate(m.created_at))}</span>
+            <div class="mail-list-scroll">
+              ${visible.length === 0 ? `
+                <div class="mail-empty-col">
+                  <div style="font-size:26px;margin-bottom:6px;">✉️</div>
+                  <strong>No messages in ${esc(box)}</strong>
+                  <span>${mailQuery ? 'Try adjusting your search filter.' : 'Click Compose to send your first mail.'}</span>
+                </div>
+              ` : visible.map((m) => `
+                <button type="button" class="mail-list-item ${!composeOpen && activeMsg?.id === m.id ? 'active' : ''} ${box === 'inbox' && !m.is_read ? 'unread' : ''}" data-sel-mail="${esc(m.id)}">
+                  <span class="mail-item-avatar" style="background:${avatarBgFor(m.other_name)};">${esc(initials(m.other_name))}</span>
+                  <span class="mail-item-content">
+                    <span class="mail-item-top">
+                      <strong class="mail-item-sender">${esc(m.other_name)}</strong>
+                      <span class="mail-item-date">${esc(formatShortMailDate(m.created_at))}</span>
+                    </span>
+                    <span class="mail-item-subject">
+                      ${box === 'inbox' && !m.is_read ? `<i class="mail-unread-dot" aria-label="Unread"></i>` : ''}
+                      <span>${esc(m.subject)}</span>
+                    </span>
+                    <span class="mail-item-snippet">${esc(String(m.body || '').replace(/\s+/g, ' ').trim())}</span>
                   </span>
-                  <span class="mail-item-subject">
-                    ${box === 'inbox' && !m.is_read ? `<i class="mail-unread-dot" aria-label="Unread"></i>` : ''}
-                    <span>${esc(m.subject)}</span>
-                  </span>
-                  <span class="mail-item-snippet">${esc(String(m.body || '').replace(/\s+/g, ' ').trim())}</span>
-                </span>
-              </button>
-            `).join('')}
+                </button>
+              `).join('')}
+            </div>
           </div>
 
-          <div class="mail-reader-col">
-            ${!activeMsg ? `
-              <div class="empty-state" style="margin:auto 0;border:none;">
-                <strong>${visible.length === 0 ? `Your ${box} is empty` : 'Select a message'}</strong>
-                <p style="margin:6px 0 14px;font-size:13.5px;">Click "+ Compose Mail" to send direct mail to any learner, instructor, or administrator.</p>
-                <button type="button" class="btn btn-primary btn-sm" id="mail-empty-compose">+ Compose Mail</button>
+          <section class="mail-reader-col" aria-label="${composeOpen ? 'Compose message' : 'Message reader'}">
+            ${composeOpen ? `
+              <div class="mail-compose-pane">
+                <div class="mail-compose-head">
+                  <div style="display:flex;align-items:center;gap:10px;">
+                    <button type="button" class="btn btn-secondary btn-sm mail-back-btn" id="mail-mobile-back">← Back</button>
+                    <h2 style="margin:0;font-size:19px;color:var(--cm-black);">${replyDraft ? 'Reply to Message' : 'New Message'}</h2>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="mail-discard-compose">Discard</button>
+                </div>
+                <form id="mail-compose-form" class="mail-compose-form">
+                  <div class="mail-compose-field-row">
+                    <label for="mail-to">To</label>
+                    <select id="mail-to" class="mail-compose-control">
+                      ${dir.map((u) => `<option value="${esc(u.email)}" ${replyDraft?.toEmail === u.email ? 'selected' : ''}>${esc(u.name)} (${esc(u.role)}) — ${esc(u.email)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="mail-compose-field-row">
+                    <label for="mail-sub">Subject</label>
+                    <input id="mail-sub" class="mail-compose-control" required value="${esc(replyDraft?.subject || '')}" placeholder="Write a clear subject…" />
+                  </div>
+                  <div class="mail-compose-editor-wrap">
+                    <textarea id="mail-body" class="mail-compose-textarea" required placeholder="Write your message here…">${esc(replyDraft?.body || '')}</textarea>
+                  </div>
+                  <div class="mail-compose-footer">
+                    <button type="submit" class="btn btn-primary cm-pill-btn" style="padding:9px 22px;">Send Mail</button>
+                    <button type="button" class="btn btn-secondary cm-pill-btn" id="cancel-mail-modal">Cancel</button>
+                  </div>
+                </form>
+              </div>
+            ` : !activeMsg ? `
+              <div class="empty-state" style="margin:auto;border:none;max-width:420px;">
+                <strong style="font-size:17px;">${visible.length === 0 ? `Your ${box} is empty` : 'Select a message to read'}</strong>
+                <p style="margin:8px 0 16px;font-size:13.5px;">Click Compose to send direct academic mail to any learner, instructor, or administrator.</p>
+                <button type="button" class="btn btn-primary cm-pill-btn" id="mail-empty-compose">+ Compose Mail</button>
               </div>
             ` : `
               <div class="mail-reader-head">
@@ -866,9 +859,9 @@ export async function renderMailPage(container, ctx) {
                 <div class="mail-reader-subject-row">
                   <h2>${esc(activeMsg.subject)}</h2>
                   <div class="mail-reader-actions">
-                    <button type="button" class="btn btn-primary btn-sm" id="mail-reply-btn">Reply</button>
-                    ${box === 'inbox' && !activeMsg.is_read ? `<button type="button" class="btn btn-secondary btn-sm" data-mark-read="${esc(activeMsg.id)}">Mark Read</button>` : ''}
-                    ${box === 'inbox' ? `<button type="button" class="btn btn-secondary btn-sm" data-archive-mail="${esc(activeMsg.id)}">Archive</button>` : ''}
+                    <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="mail-reply-btn">Reply</button>
+                    ${box === 'inbox' && !activeMsg.is_read ? `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn" data-mark-read="${esc(activeMsg.id)}">Mark Read</button>` : ''}
+                    ${box === 'inbox' ? `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn" data-archive-mail="${esc(activeMsg.id)}">Archive</button>` : ''}
                   </div>
                 </div>
                 <div class="mail-reader-sender-bar">
@@ -878,24 +871,94 @@ export async function renderMailPage(container, ctx) {
                       <strong>${esc(activeMsg.other_name)}</strong>
                       <span class="mail-reader-email">&lt;${esc(activeMsg.other_email)}&gt;</span>
                     </div>
-                    <div class="mail-reader-timestamp">${box === 'sent' ? 'Sent' : 'Received'} · ${esc(formatDateTime(activeMsg.created_at))}</div>
+                    <div class="mail-reader-timestamp">${box === 'sent' ? 'To recipient · Sent' : 'From sender · Received'} · ${esc(formatDateTime(activeMsg.created_at))}</div>
                   </div>
                 </div>
               </div>
               <div class="mail-reader-body">${esc(activeMsg.body)}</div>
+              <form id="mail-quick-reply-form" class="mail-quick-reply">
+                <textarea id="mail-quick-reply-body" class="mail-quick-reply-input" rows="2" required placeholder="Reply directly to ${esc(activeMsg.other_name)}…"></textarea>
+                <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+                  <button type="submit" class="btn btn-primary btn-sm cm-pill-btn">Send Reply</button>
+                </div>
+              </form>
             `}
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
     `;
 
     document.getElementById('mail-goto-chat')?.addEventListener('click', () => navigate('/app/chat'));
     document.getElementById('mail-goto-cal')?.addEventListener('click', () => navigate('/app/calendar'));
-    document.getElementById('mail-mobile-back')?.addEventListener('click', () => { mobileReaderOpen = false; draw(); });
+    document.getElementById('mail-refresh-btn')?.addEventListener('click', () => load());
+    document.getElementById('mail-mobile-back')?.addEventListener('click', () => {
+      composeOpen = false;
+      mobileReaderOpen = false;
+      draw();
+    });
 
-    const openNew = () => { replyDraft = null; showComposeModal = true; openComposeModal(); };
+    const openNew = () => openComposeView(null);
     document.getElementById('mail-open-compose')?.addEventListener('click', openNew);
+    document.getElementById('mail-rail-compose')?.addEventListener('click', openNew);
     document.getElementById('mail-empty-compose')?.addEventListener('click', openNew);
+
+    container.querySelectorAll('[data-compose-to]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openComposeView({ toEmail: btn.getAttribute('data-compose-to'), subject: '', body: '' });
+      });
+    });
+
+    const closeCompose = () => {
+      composeOpen = false;
+      replyDraft = null;
+      if (!selectedId) mobileReaderOpen = false;
+      draw();
+    };
+    document.getElementById('mail-discard-compose')?.addEventListener('click', closeCompose);
+    document.getElementById('cancel-mail-modal')?.addEventListener('click', closeCompose);
+
+    document.getElementById('mail-compose-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch('/api/mail', {
+          method: 'POST',
+          json: {
+            recipientEmail: document.getElementById('mail-to').value,
+            subject: document.getElementById('mail-sub').value,
+            body: document.getElementById('mail-body').value,
+          },
+        });
+        composeOpen = false;
+        replyDraft = null;
+        showToast('Message sent!');
+        box = 'sent';
+        await load();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('mail-quick-reply-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeMsg) return;
+      const bodyText = document.getElementById('mail-quick-reply-body').value.trim();
+      if (!bodyText) return;
+      try {
+        await apiFetch('/api/mail', {
+          method: 'POST',
+          json: {
+            recipientEmail: activeMsg.other_email,
+            subject: activeMsg.subject.startsWith('Re:') ? activeMsg.subject : `Re: ${activeMsg.subject}`,
+            body: bodyText,
+          },
+        });
+        showToast(`Reply sent to ${activeMsg.other_name}!`);
+        box = 'sent';
+        await load();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
 
     document.getElementById('mail-search-inp')?.addEventListener('input', (e) => {
       mailQuery = e.target.value;
@@ -910,6 +973,7 @@ export async function renderMailPage(container, ctx) {
 
     container.querySelectorAll('[data-box]').forEach((b) => b.addEventListener('click', () => {
       box = b.getAttribute('data-box');
+      composeOpen = false;
       selectedId = null;
       mobileReaderOpen = false;
       load();
@@ -917,6 +981,7 @@ export async function renderMailPage(container, ctx) {
 
     container.querySelectorAll('[data-sel-mail]').forEach((b) => b.addEventListener('click', async () => {
       selectedId = b.getAttribute('data-sel-mail');
+      composeOpen = false;
       mobileReaderOpen = true;
       const m = messages.find((x) => x.id === selectedId);
       if (m && box === 'inbox' && !m.is_read) {
@@ -928,13 +993,11 @@ export async function renderMailPage(container, ctx) {
 
     document.getElementById('mail-reply-btn')?.addEventListener('click', () => {
       if (!activeMsg) return;
-      replyDraft = {
+      openComposeView({
         toEmail: activeMsg.other_email,
         subject: activeMsg.subject.startsWith('Re:') ? activeMsg.subject : `Re: ${activeMsg.subject}`,
         body: `\n\n--- On ${formatDateTime(activeMsg.created_at)}, ${activeMsg.other_name} wrote ---\n${activeMsg.body}`,
-      };
-      showComposeModal = true;
-      openComposeModal();
+      });
     });
 
     container.querySelectorAll('[data-mark-read]').forEach((b) => b.addEventListener('click', async () => {
@@ -948,8 +1011,6 @@ export async function renderMailPage(container, ctx) {
       selectedId = null;
       load();
     }));
-
-    if (showComposeModal) openComposeModal();
   }
 
   await load();
