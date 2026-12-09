@@ -149,7 +149,6 @@ export async function renderDashboardPage(container, ctx) {
         ${isStaff
           ? `<button type="button" class="cm-chip active-blue" id="dash-new-meeting">+ New Meeting</button>`
           : ''}
-        <button type="button" class="cm-chip" id="dash-exam-btn" style="border-color:#F7C2C2;color:var(--cm-red);">Take Exam</button>
       </div>
 
       ${activeFilter === 'all' ? `
@@ -346,7 +345,6 @@ export async function renderDashboardPage(container, ctx) {
     });
     document.getElementById('dash-avatar-profile')?.addEventListener('click', () => navigate('/app/profile'));
     document.getElementById('dash-new-meeting')?.addEventListener('click', () => navigate('/app/meetings?create=1'));
-    document.getElementById('dash-exam-btn')?.addEventListener('click', () => navigate('/app/exams'));
     document.getElementById('dash-admin-diag')?.addEventListener('click', () => navigate('/app/admin'));
     document.getElementById('dash-share-btn')?.addEventListener('click', openMobileInstallModal);
 

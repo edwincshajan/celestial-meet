@@ -5913,17 +5913,29 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   box-shadow: var(--cm-shadow-sm);
 }
 .cm-profile-group {
-  border-top: 1px solid var(--cm-border);
-  padding: 8px 0;
+  background: var(--cm-white);
+  border: 1px solid var(--cm-border);
+  border-radius: 18px;
+  padding: 6px;
+  margin-bottom: 14px;
   display: flex;
   flex-direction: column;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.cm-profile-section-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cm-text-muted);
+  margin: 4px 4px 8px;
 }
 .cm-profile-row {
   width: 100%;
   background: transparent;
   border: none;
-  border-radius: 10px;
-  padding: 13px 8px;
+  border-radius: 12px;
+  padding: 12px 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5935,13 +5947,26 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   text-align: left;
   transition: background-color 0.12s ease;
 }
+.cm-profile-row + .cm-profile-row {
+  border-top: 1px solid var(--cm-border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 .cm-profile-row:hover {
   background: var(--cm-bg);
 }
 .cm-profile-row-left {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
+}
+.cm-profile-row-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--cm-text-muted);
+  margin-top: 2px;
 }
 .cm-profile-row.danger {
   color: var(--cm-red);
@@ -6223,6 +6248,8 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   .tb-public-pill, .topbar-brand-prefix { display: none; }
   .mtg-tab-group { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mtg-tab-btn { padding: 8px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cm-home-top { flex-wrap: wrap; gap: 10px; }
+  .cm-home-greet h1 { font-size: 18px; }
   .cm-home-bento .cm-row-card { padding: 10px; gap: 10px; }
   .cm-home-bento .cm-row-thumb { width: 68px; min-height: 64px; padding: 6px 4px; }
   .cm-auth-card { padding: 24px 18px; }
@@ -6235,6 +6262,7 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   #chat-goto-meetings { padding: 6px 9px; font-size: 11.5px; }
   .section { padding: 40px 16px; }
   .landing-header-inner { padding: 12px 16px; gap: 8px; }
+  .landing-actions { gap: 6px; }
   .landing-actions .btn { white-space: nowrap; padding: 7px 11px; font-size: 12.5px; }
   .card { padding: 16px; }
   .cal-cell { min-height: 56px; padding: 4px 3px; }
@@ -6456,3 +6484,59 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
 :root[data-theme="dark"] .mtg-tile-btn.primary-tile {
   color: #FFFFFF;
 }
+.lib-inline-code {
+  background: #EEF1F6;
+  color: #0B0B0F;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+:root[data-theme="dark"] .lib-inline-code,
+:root[data-theme="dark"] code {
+  background: #1E293B;
+  color: #93C5FD;
+}
+:root[data-theme="dark"] .mail-shell,
+:root[data-theme="dark"] .mail-reader-col,
+:root[data-theme="dark"] .mail-list-item,
+:root[data-theme="dark"] .mail-list-header {
+  background: #0F1523;
+  color: #F1F5F9;
+  border-color: #232C40;
+}
+:root[data-theme="dark"] .mail-topbar,
+:root[data-theme="dark"] .mail-rail,
+:root[data-theme="dark"] .mail-list-col,
+:root[data-theme="dark"] .mail-tabs {
+  background: #141B2B;
+  color: #F1F5F9;
+  border-color: #232C40;
+}
+:root[data-theme="dark"] .mail-search-input {
+  background: #0B0F1A;
+  color: #F1F5F9;
+  border-color: #2A344B;
+}
+:root[data-theme="dark"] .mail-rail-btn:hover,
+:root[data-theme="dark"] .mail-contact-chip:hover {
+  background: #1D273B;
+  color: #FFFFFF;
+}
+:root[data-theme="dark"] .mail-tab { color: #94A3B8; }
+:root[data-theme="dark"] .mail-tab.active { color: #FFFFFF; }
+:root[data-theme="dark"] .tg-chat-header,
+:root[data-theme="dark"] .tg-inthread-search,
+:root[data-theme="dark"] .tg-info-pane {
+  background: #111622;
+  color: #F1F5F9;
+  border-color: #232C40;
+}
+:root[data-theme="dark"] .cm-profile-row,
+:root[data-theme="dark"] .cm-settings-tile,
+:root[data-theme="dark"] .cal-upnext-pill,
+:root[data-theme="dark"] .cal-filter-pill {
+  background: #161D2C;
+  border-color: #273248;
+  color: #F1F5F9;
+}
+:root[data-theme="dark"] .cal-upnext-name { color: #F1F5F9; }

@@ -53,7 +53,7 @@ export async function renderLibraryPage(container, ctx) {
       .replace(/^# (.+)$/gm, '<h2 style="margin:0 0 12px;font-size:22px;">$1</h2>')
       .replace(/^> (.+)$/gm, '<blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid var(--cm-blue);background:var(--cm-blue-soft);border-radius:6px;">$1</blockquote>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-      .replace(/`([^`]+)`/g, '<code style="background:#EEF1F6;padding:2px 6px;border-radius:4px;font-size:0.9em;">$1</code>')
+      .replace(/`([^`]+)`/g, '<code class="lib-inline-code">$1</code>')
       .replace(/\n/g, '<br/>');
   }
 
