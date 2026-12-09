@@ -143,9 +143,8 @@ function renderAuthenticatedShell(pathname, query) {
           </div>
           <div class="topbar-right">
             ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-secondary btn-sm tb-install-pill" id="tb-install-btn">Get App</button>`}
-            <button type="button" class="topbar-user-pill" id="tb-profile-btn" style="cursor:pointer;" title="Open My Profile">
+            <button type="button" class="topbar-user-pill" id="tb-profile-btn" aria-label="Open My Profile" title="My Profile">
               <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};overflow:hidden;">${renderAvatarContent(currentUser)}</span>
-              <span class="topbar-email-badge">${esc(currentUser.email)}</span>
             </button>
             ${renderThemeToggleBtn()}
           </div>

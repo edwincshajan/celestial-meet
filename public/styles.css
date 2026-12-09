@@ -1058,23 +1058,32 @@ button, input, select, textarea {
 .topbar-user-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 10px 3px 4px;
-  background: var(--cm-bg);
-  border: 1px solid var(--cm-border);
-  border-radius: 999px;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  background: transparent;
+  border: 1.5px solid var(--cm-border);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.topbar-user-pill:hover {
+  border-color: var(--cm-blue);
+  transform: scale(1.04);
 }
 .topbar-avatar {
-  width: 24px;
-  height: 24px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
-  color: var(--cm-white);
+  color: #FFFFFF;
   flex-shrink: 0;
+  overflow: hidden;
 }
 .topbar-email-badge { max-width: 200px; font-size: 12px; font-weight: 600; color: var(--cm-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-menu-btn {
