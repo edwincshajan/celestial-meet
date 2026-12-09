@@ -827,4 +827,43 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     assert.equal(detailRes.data.items[0].isCorrect, 1);
     assert.equal(detailRes.data.items[1].isCorrect, 1);
   });
+
+  it('serves /admin-login and persists admin login toggle settings via /api/auth/providers and /api/admin/settings', async () => {
+    const pageRes = await fetch(`${baseUrl}/admin-login`);
+    assert.equal(pageRes.status, 200);
+
+    const provDefault = await reqJson('/api/auth/providers');
+    assert.equal(provDefault.status, 200);
+    assert.equal(provDefault.data.adminLoginConfig.showLoginToggle, true);
+    assert.equal(provDefault.data.adminLoginConfig.showEasyRoleLogins, true);
+
+    const loginAdmin = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'admin@celestialmeet.edu', password: 'AdminPass!2026' },
+    });
+    assert.equal(loginAdmin.status, 200);
+    const adminCookie = extractSessionCookie(loginAdmin.setCookie);
+    const adminCsrf = loginAdmin.data.csrfToken;
+
+    const upd = await reqJson('/api/admin/settings', {
+      method: 'PUT',
+      cookie: adminCookie,
+      csrf: adminCsrf,
+      json: {
+        securityPolicy: {
+          allowPublicSignup: true,
+          requireRecordingConsent: true,
+          examDefaultDeterrentNotice: true,
+          showAdminLoginToggle: false,
+          showAdminEasyRoles: true,
+        },
+      },
+    });
+    assert.equal(upd.status, 200);
+
+    const provAfter = await reqJson('/api/auth/providers');
+    assert.equal(provAfter.status, 200);
+    assert.equal(provAfter.data.adminLoginConfig.showLoginToggle, false);
+    assert.equal(provAfter.data.adminLoginConfig.showEasyRoleLogins, true);
+  });
 });

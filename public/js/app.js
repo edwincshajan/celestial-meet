@@ -245,6 +245,11 @@ async function renderRoute() {
       return;
     }
 
+    if (pathname === '/admin-login') {
+      renderAuthPage(root, ctx, 'admin');
+      return;
+    }
+
     if (pathname === '/register') {
       renderAuthPage(root, ctx, 'register');
       return;

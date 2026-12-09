@@ -138,7 +138,18 @@ export async function handleAuthRoutes(
   const path = url.pathname;
 
   if (path === '/api/auth/providers' && method === 'GET') {
-    sendJson(res, 200, getOAuthProvidersStatus(config, getRequestOrigin(req, config)));
+    const policyRow = db.prepare("SELECT value_json FROM platform_settings WHERE key = 'security_policy'").get() as { value_json: string } | undefined;
+    let policy: Record<string, unknown> = {};
+    try {
+      if (policyRow?.value_json) policy = JSON.parse(policyRow.value_json);
+    } catch { policy = {}; }
+    sendJson(res, 200, {
+      ...getOAuthProvidersStatus(config, getRequestOrigin(req, config)),
+      adminLoginConfig: {
+        showLoginToggle: policy.showAdminLoginToggle !== false,
+        showEasyRoleLogins: policy.showAdminEasyRoles !== false,
+      },
+    });
     return true;
   }
 

@@ -705,6 +705,71 @@ button, input, select, textarea {
 .auth-split-grid.auth-single .cm-auth-card {
   width: 100%;
 }
+/* Compact Admin Mode Toggle Pill & Track */
+.cm-mini-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--cm-border-strong);
+  background: var(--cm-white);
+  color: var(--cm-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.cm-mini-toggle:hover {
+  border-color: var(--cm-blue);
+  color: var(--cm-text);
+}
+.cm-mini-toggle.is-on {
+  border-color: rgba(214, 40, 40, 0.55);
+  background: var(--cm-red-soft);
+  color: var(--cm-red);
+}
+.cm-switch-track {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: #CBD5E1;
+  transition: background-color 0.16s ease;
+  flex-shrink: 0;
+}
+.cm-mini-toggle.is-on .cm-switch-track {
+  background: var(--cm-red);
+}
+.cm-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  transition: transform 0.16s ease;
+}
+.cm-mini-toggle.is-on .cm-switch-thumb {
+  transform: translateX(12px);
+}
+:root[data-theme="dark"] .cm-mini-toggle {
+  background: #161D2C;
+  border-color: #334155;
+  color: #CBD5E1;
+}
+:root[data-theme="dark"] .cm-mini-toggle.is-on {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #FCA5A5;
+}
+:root[data-theme="dark"] .cm-switch-track {
+  background: #334155;
+}
 .cm-admin-hub-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);

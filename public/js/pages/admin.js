@@ -144,7 +144,13 @@ export async function renderAdminPage(container, ctx) {
           <label class="checkbox-row"><input type="checkbox" id="pol-signup" ${policy.allowPublicSignup !== false ? 'checked' : ''} /> Allow Public Self-Registration (Learner / Instructor)</label>
           <label class="checkbox-row"><input type="checkbox" id="pol-consent" ${policy.requireRecordingConsent !== false ? 'checked' : ''} /> Require Recording Notice &amp; Consent</label>
           <label class="checkbox-row"><input type="checkbox" id="pol-deterrent" ${policy.examDefaultDeterrentNotice !== false ? 'checked' : ''} /> Show Honest Exam Browser-Deterrent Disclosure</label>
-          <button type="submit" class="btn btn-primary btn-sm" style="justify-self:start;">Save Platform Settings</button>
+          <label class="checkbox-row"><input type="checkbox" id="pol-admin-toggle" ${policy.showAdminLoginToggle !== false ? 'checked' : ''} /> Show Admin Login Toggle Switch on Sign-In Header</label>
+          <label class="checkbox-row"><input type="checkbox" id="pol-admin-easy-roles" ${policy.showAdminEasyRoles !== false ? 'checked' : ''} /> Enable 3 Easy Role Logins inside Admin Login Page (<code>/admin-login</code>)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="submit" class="btn btn-primary btn-sm">Save Platform Settings</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="adm-open-login-page">Open Admin Login Page ↗</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="adm-copy-login-url">Copy <code>/admin-login</code> Link</button>
+          </div>
         </form>
       </section>
     </div>
@@ -293,10 +299,26 @@ export async function renderAdminPage(container, ctx) {
           allowPublicSignup: document.getElementById('pol-signup').checked,
           requireRecordingConsent: document.getElementById('pol-consent').checked,
           examDefaultDeterrentNotice: document.getElementById('pol-deterrent').checked,
+          showAdminLoginToggle: document.getElementById('pol-admin-toggle').checked,
+          showAdminEasyRoles: document.getElementById('pol-admin-easy-roles').checked,
         },
       },
     });
     showToast('Security policy updated.');
+  });
+
+  document.getElementById('adm-open-login-page')?.addEventListener('click', () => {
+    navigate('/admin-login');
+  });
+
+  document.getElementById('adm-copy-login-url')?.addEventListener('click', async () => {
+    const loginUrl = `${window.location.origin}/admin-login`;
+    try {
+      await navigator.clipboard.writeText(loginUrl);
+      showToast('Admin Login URL copied!');
+    } catch {
+      showToast(loginUrl);
+    }
   });
 
   container.querySelectorAll('[data-copy-cb]').forEach((btn) => {
