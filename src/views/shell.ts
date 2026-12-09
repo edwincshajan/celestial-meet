@@ -54,8 +54,8 @@ export function renderAppShell(params: {
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <script src="/js/theme-boot.js?v=27"></script>
-  <link rel="stylesheet" href="/styles.css?v=27" />
+  <script src="/js/theme-boot.js?v=28"></script>
+  <link rel="stylesheet" href="/styles.css?v=28" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
@@ -67,7 +67,7 @@ export function renderAppShell(params: {
   </div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <script id="cm-bootstrap" type="application/json">${safeJson}</script>
-  <script type="module" src="/js/app.js?v=27"></script>
+  <script type="module" src="/js/app.js?v=28"></script>
 </body>
 </html>`;
 }

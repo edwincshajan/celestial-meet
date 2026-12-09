@@ -154,8 +154,8 @@ function renderAuthenticatedShell(pathname, query) {
           ${[
             { id: 'home', path: '/app', label: 'Home', icon: 'dashboard', active: pathname === '/app' || pathname === '/app/' },
             { id: 'classes', path: '/app/meetings', label: 'Classes', icon: 'meetings', active: pathname.startsWith('/app/meetings') },
-            { id: 'library', path: '/app/library', label: 'Library', icon: 'library', active: pathname.startsWith('/app/library') && !isBookmarkedView },
-            { id: 'favorites', path: '/app/library?bookmarked=1', label: 'Favorites', icon: 'heart', active: isBookmarkedView },
+            { id: 'library', path: '/app/library', label: 'Library', icon: 'library', active: pathname.startsWith('/app/library') },
+            { id: 'comm', path: '/app/chat', label: 'Chat & Mail', icon: 'chat', active: pathname.startsWith('/app/chat') || pathname.startsWith('/app/mail') },
             { id: 'profile', path: '/app/profile', label: 'Profile', icon: 'user', active: pathname.startsWith('/app/profile') },
           ].map((tab) => `
             <button type="button" class="mob-tab-btn ${tab.active ? 'active' : ''}" data-mob-nav="${esc(tab.path)}">
