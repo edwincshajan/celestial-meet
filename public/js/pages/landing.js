@@ -173,11 +173,11 @@ export function renderLandingPage(root, ctx) {
             <a href="#security">Security</a>
           </nav>
           <div class="landing-actions">
-            ${renderThemeToggleBtn()}
             ${user
               ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-workspace-btn">Go to Workspace</button>`
               : `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:8px 16px;" id="landing-signin-btn">Sign In</button>
                  <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:8px 18px;" id="landing-signup-btn">Get Started</button>`}
+            ${renderThemeToggleBtn()}
             <button type="button" class="mobile-menu-btn" id="landing-mobile-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
           </div>
         </div>

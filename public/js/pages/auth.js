@@ -57,11 +57,11 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
           </ol>
         </div>
         <div style="display:grid;gap:8px;margin-bottom:16px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);padding:8px 10px;background:#FAFBFD;border:1px solid var(--cm-border);border-radius:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);padding:8px 10px;background:var(--cm-bg);border:1px solid var(--cm-border);border-radius:8px;">
             <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;"><strong>Origin / Domain:</strong> <code style="word-break:break-all;">${esc(originUrl)}</code></div>
             <button type="button" class="btn btn-secondary btn-sm" id="copy-oauth-origin">Copy Origin</button>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);padding:8px 10px;background:#FAFBFD;border:1px solid var(--cm-border);border-radius:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--cm-text-muted);padding:8px 10px;background:var(--cm-bg);border:1px solid var(--cm-border);border-radius:8px;">
             <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;"><strong>Callback / Return URL:</strong> <code style="word-break:break-all;">${esc(info.redirectUri)}</code></div>
             <button type="button" class="btn btn-secondary btn-sm" id="copy-oauth-cb">Copy Callback</button>
           </div>
@@ -121,8 +121,8 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         <div class="landing-header-inner">
           <a href="/" id="auth-home-link" style="text-decoration:none;">${renderLogo({ darkBg: false })}</a>
           <div style="display:flex;align-items:center;gap:10px;">
-            ${renderThemeToggleBtn()}
             <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="white-space:nowrap;flex-shrink:0;" id="auth-back-btn">← Home</button>
+            ${renderThemeToggleBtn()}
           </div>
         </div>
       </header>

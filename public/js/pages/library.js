@@ -305,8 +305,7 @@ export async function renderLibraryPage(container, ctx) {
                 <div style="font-size:12.5px;color:var(--cm-text-muted);margin-top:2px;">By ${esc(activeResource.author)} · ${esc(activeResource.subject)}</div>
               </div>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
-              ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0;margin-left:auto;">
               <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="lib-reader-bmk">
                 ${activeResource.is_bookmarked ? '♥ Saved' : '♡ Bookmark'}
               </button>
@@ -316,6 +315,7 @@ export async function renderLibraryPage(container, ctx) {
               ${(user.role === 'admin' || activeResource.uploaded_by === user.id) && !activeResource.is_sample
                 ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);" id="del-res-btn">Delete</button>`
                 : ''}
+              ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
             </div>
           </header>
 
@@ -435,8 +435,8 @@ export async function renderLibraryPage(container, ctx) {
           </div>
         </div>
         <div class="cm-home-actions">
-          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
           ${isStaff ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="lib-toggle-upload">+ Add</button>` : ''}
+          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
         </div>
       </header>
 

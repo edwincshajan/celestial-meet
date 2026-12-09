@@ -591,10 +591,10 @@ export async function renderMeetingsPage(container, ctx) {
           </div>
         </div>
         <div class="cm-home-actions">
-          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
           ${isStaff
             ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-new-meeting">+ New Meeting</button>`
             : `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="hub-join-tile-primary">Join Room</button>`}
+          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
         </div>
       </header>
 

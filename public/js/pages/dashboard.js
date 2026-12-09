@@ -100,8 +100,8 @@ export async function renderDashboardPage(container, ctx) {
     container.innerHTML = `
       <header class="cm-home-top" aria-label="Workspace Home Header">
         <div class="cm-home-user">
-          <button type="button" class="cm-home-avatar" id="dash-avatar-profile" style="background:${esc(user.avatar_color || '#155EEF')};" title="Open My Profile">
-            ${esc(initials)}
+          <button type="button" class="cm-home-avatar" id="dash-avatar-profile" style="background:${esc(user.avatar_color || '#155EEF')};overflow:hidden;" title="Open My Profile">
+            ${user.avatar_url ? `<img class="cm-av-img" src="${esc(user.avatar_url)}" alt="${esc(user.name)}" />` : esc(initials)}
           </button>
           <div class="cm-home-greet">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -112,7 +112,6 @@ export async function renderDashboardPage(container, ctx) {
           </div>
         </div>
         <div class="cm-home-actions">
-          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
           <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:7px 14px;" id="dash-share-btn">
             Share Link
           </button>
@@ -123,6 +122,7 @@ export async function renderDashboardPage(container, ctx) {
             ${renderIcon('bell', 18)}
             ${data.unreadMailCount > 0 ? `<span class="cm-notif-dot"></span>` : ''}
           </button>
+          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
         </div>
       </header>
 

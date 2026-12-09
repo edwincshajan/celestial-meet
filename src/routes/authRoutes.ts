@@ -414,7 +414,7 @@ export async function handleAuthRoutes(
     const password = requireString(body.password, 'password', { min: 1, max: 200 });
 
     const user = db.prepare(`
-      SELECT id, email, name, password_hash, role, department, avatar_color, is_active
+      SELECT id, email, name, password_hash, role, department, avatar_color, avatar_url, is_active
       FROM users WHERE email = ?
     `).get(email) as {
       id: string;
@@ -424,6 +424,7 @@ export async function handleAuthRoutes(
       role: 'learner' | 'instructor' | 'admin';
       department: string;
       avatar_color: string;
+      avatar_url: string;
       is_active: number;
     } | undefined;
 
@@ -463,6 +464,7 @@ export async function handleAuthRoutes(
         role: user.role,
         department: user.department,
         avatar_color: user.avatar_color,
+        avatar_url: user.avatar_url || '',
       },
     });
     return true;
@@ -519,6 +521,7 @@ export async function handleAuthRoutes(
         role: requestedRole,
         department,
         avatar_color: avatarColor,
+        avatar_url: '',
       },
     });
     return true;
@@ -542,10 +545,84 @@ export async function handleAuthRoutes(
     return true;
   }
 
+  const avatarGetMatch = path.match(/^\/api\/auth\/avatar\/([^/]+)$/);
+  if (avatarGetMatch && method === 'GET') {
+    const targetUserId = decodeURIComponent(avatarGetMatch[1]);
+    const row = db.prepare(`
+      SELECT avatar_mime, avatar_data
+      FROM users WHERE id = ? AND is_active = 1
+    `).get(targetUserId) as { avatar_mime: string; avatar_data: string } | undefined;
+    if (!row || !row.avatar_data || !row.avatar_mime) {
+      throw new HttpError(404, 'AVATAR_NOT_FOUND', 'Profile image not found.');
+    }
+    const buf = Buffer.from(row.avatar_data, 'base64');
+    res.writeHead(200, {
+      'Content-Type': row.avatar_mime,
+      'Content-Length': String(buf.byteLength),
+      'Cache-Control': 'public, max-age=86400',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(buf);
+    return true;
+  }
+
+  if (path === '/api/auth/avatar' && method === 'POST') {
+    const session = requireAuth(db, req);
+    const body = await readJsonBody(req, 3 * 1024 * 1024);
+    const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+    const mime = requireString(body.mime, 'mime', { min: 5, max: 40 }).toLowerCase();
+    if (!allowedMimes.has(mime)) {
+      throw new HttpError(400, 'INVALID_IMAGE_TYPE', 'Profile image must be PNG, JPEG, WebP, or GIF.');
+    }
+    const rawBase64 = requireString(body.dataBase64, 'dataBase64', { min: 16, max: 2_900_000 });
+    const cleanedBase64 = rawBase64.replace(/\s+/g, '');
+    const decoded = Buffer.from(cleanedBase64, 'base64');
+    if (decoded.byteLength === 0 || decoded.byteLength > 2 * 1024 * 1024) {
+      throw new HttpError(400, 'IMAGE_TOO_LARGE', 'Profile image must be under 2 MB.');
+    }
+
+    const avatarUrl = `/api/auth/avatar/${encodeURIComponent(session.user_id)}?t=${Date.now()}`;
+    db.prepare(`
+      UPDATE users SET avatar_url = ?, avatar_mime = ?, avatar_data = ? WHERE id = ?
+    `).run(avatarUrl, mime, decoded.toString('base64'), session.user_id);
+
+    recordAuditEvent(db, {
+      actorUserId: session.user_id,
+      entityType: 'user',
+      entityId: session.user_id,
+      eventType: 'profile_avatar_updated',
+      severity: 'info',
+      ipAddress: getClientIp(req),
+    });
+
+    sendJson(res, 200, {
+      user: {
+        ...session.user,
+        avatar_url: avatarUrl,
+      },
+    });
+    return true;
+  }
+
+  if (path === '/api/auth/avatar' && method === 'DELETE') {
+    const session = requireAuth(db, req);
+    db.prepare(`
+      UPDATE users SET avatar_url = '', avatar_mime = '', avatar_data = '' WHERE id = ?
+    `).run(session.user_id);
+
+    sendJson(res, 200, {
+      user: {
+        ...session.user,
+        avatar_url: '',
+      },
+    });
+    return true;
+  }
+
   if (path === '/api/auth/users-directory' && method === 'GET') {
     requireAuth(db, req);
     const users = db.prepare(`
-      SELECT id, name, email, role, department, avatar_color
+      SELECT id, name, email, role, department, avatar_color, avatar_url
       FROM users WHERE is_active = 1 ORDER BY name ASC
     `).all();
     sendJson(res, 200, { users });

@@ -12,6 +12,7 @@ export interface AuthUser {
   role: UserRole;
   department: string;
   avatar_color: string;
+  avatar_url: string;
   is_active: number;
 }
 
@@ -82,7 +83,7 @@ export function getAuthSession(db: DatabaseSync, req: IncomingMessage): AuthSess
 
   const row = db.prepare(`
     SELECT s.id as session_id, s.user_id, s.csrf_token, s.expires_at,
-           u.email, u.name, u.role, u.department, u.avatar_color, u.is_active
+           u.email, u.name, u.role, u.department, u.avatar_color, u.avatar_url, u.is_active
     FROM sessions s
     JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ?
@@ -96,6 +97,7 @@ export function getAuthSession(db: DatabaseSync, req: IncomingMessage): AuthSess
     role: UserRole;
     department: string;
     avatar_color: string;
+    avatar_url: string;
     is_active: number;
   } | undefined;
 
@@ -118,6 +120,7 @@ export function getAuthSession(db: DatabaseSync, req: IncomingMessage): AuthSess
       role: row.role,
       department: row.department,
       avatar_color: row.avatar_color,
+      avatar_url: row.avatar_url || '',
       is_active: row.is_active,
     },
   };

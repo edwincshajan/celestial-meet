@@ -52,8 +52,20 @@ function navigate(targetPath) {
   renderRoute();
 }
 
+function renderAvatarContent(u) {
+  const initials = String(u?.name || 'U').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  return u?.avatar_url
+    ? `<img class="cm-av-img" src="${esc(u.avatar_url)}" alt="${esc(u.name || 'User')}" />`
+    : esc(initials);
+}
+
 function setUser(u) {
   currentUser = u;
+  document.querySelectorAll('.topbar-avatar').forEach((el) => {
+    if (!u) return;
+    el.style.background = u.avatar_color || '#155EEF';
+    el.innerHTML = renderAvatarContent(u);
+  });
 }
 
 function renderAuthenticatedShell(pathname, query) {
@@ -130,12 +142,12 @@ function renderAuthenticatedShell(pathname, query) {
             <span class="topbar-title"><span class="topbar-brand-prefix">Celestial Meet · </span><strong>${esc(currentUser.role[0].toUpperCase() + currentUser.role.slice(1))}</strong></span>
           </div>
           <div class="topbar-right">
-            ${renderThemeToggleBtn()}
             ${getPwaStatus().isStandalone ? '' : `<button type="button" class="btn btn-secondary btn-sm tb-install-pill" id="tb-install-btn">Get App</button>`}
             <button type="button" class="topbar-user-pill" id="tb-profile-btn" style="cursor:pointer;" title="Open My Profile">
-              <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};">${esc(currentUser.name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())}</span>
+              <span class="topbar-avatar" style="background:${esc(currentUser.avatar_color || '#155EEF')};overflow:hidden;">${renderAvatarContent(currentUser)}</span>
               <span class="topbar-email-badge">${esc(currentUser.email)}</span>
             </button>
+            ${renderThemeToggleBtn()}
           </div>
         </header>
         <main id="main-content" class="main-content"></main>

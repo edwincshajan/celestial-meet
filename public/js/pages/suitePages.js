@@ -1016,7 +1016,7 @@ export async function renderMailPage(container, ctx) {
   }
 
   function avatarBgFor(name) {
-    const palette = ['#155EEF', '#0F4CD4', '#4F46E5', '#0F766E', '#D62828'];
+    const palette = ['#155EEF', '#0F4CD4', '#0B0B0F', '#3B82F6', '#D62828'];
     let hash = 0;
     const s = String(name || '');
     for (let i = 0; i < s.length; i += 1) hash = (hash * 31 + s.charCodeAt(i)) >>> 0;

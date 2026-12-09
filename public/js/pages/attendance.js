@@ -1,8 +1,8 @@
 import { apiFetch, esc, formatDateTime, showToast } from '../api.js';
 
 const STATUS_META = {
-  present: { label: 'Present', badge: 'badge-green' },
-  late: { label: 'Late', badge: 'badge-blue' },
+  present: { label: 'Present', badge: 'badge-blue' },
+  late: { label: 'Late', badge: 'badge-neutral' },
   excused: { label: 'Excused', badge: 'badge-neutral' },
   absent: { label: 'Absent', badge: 'badge-red' },
 };

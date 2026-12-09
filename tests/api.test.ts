@@ -674,4 +674,41 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     });
     assert.equal(delRes.status, 200);
   });
+
+  it('updates and deletes user profile image avatar via API', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+    const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+    const up = await reqJson('/api/auth/avatar', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { mime: 'image/png', dataBase64: pngBase64 },
+    });
+    assert.equal(up.status, 200);
+    assert.ok(String(up.data.user.avatar_url).startsWith('/api/auth/avatar/'));
+
+    const meRes = await reqJson('/api/auth/me', { cookie: instCookie });
+    assert.equal(meRes.status, 200);
+    assert.equal(meRes.data.user.avatar_url, up.data.user.avatar_url);
+
+    const imgRes = await fetch(`${baseUrl}${up.data.user.avatar_url}`);
+    assert.equal(imgRes.status, 200);
+    assert.equal(imgRes.headers.get('content-type'), 'image/png');
+    const bytes = Buffer.from(await imgRes.arrayBuffer());
+    assert.equal(bytes.toString('base64'), pngBase64);
+
+    const rem = await reqJson('/api/auth/avatar', {
+      method: 'DELETE',
+      cookie: instCookie,
+      csrf: instCsrf,
+    });
+    assert.equal(rem.status, 200);
+    assert.equal(rem.data.user.avatar_url, '');
+  });
 });

@@ -136,7 +136,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   }
 
   const ZOOM_ICONS = {
-    shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>`,
+    shield: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>`,
     micOn: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/><path d="M12 19v3M8 22h8"/></svg>`,
     micOff: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M9 5a3 3 0 0 1 6 0v5"/><path d="M12 19v3M8 22h8"/></svg>`,
     camOn: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/><path d="M16 10l5-3v10l-5-3"/></svg>`,
@@ -147,7 +147,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     wb: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 17l-2 4M17 17l2 4M8 10h8"/></svg>`,
     record: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>`,
     invite: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
-    miniMicOn: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg>`,
+    miniMicOn: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#3B82F6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2"/></svg>`,
     miniMicOff: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F87171" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M9 5a3 3 0 0 1 6 0v5"/><path d="M5 10v2a7 7 0 0 0 12 5"/></svg>`,
     wbSelect: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3l7 17 2.5-6.5L20 11 4 3z"/></svg>`,
     wbPen: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-4 1 1-4z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>`,
@@ -1824,7 +1824,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               <span class="zoom-setting-label">Participant Consent Prompt</span>
               <span class="zoom-setting-sub">${meeting.recording_consent_required ? 'Required by room host policy' : 'Informational banner only'}</span>
             </div>
-            <span class="badge ${meeting.recording_consent_required ? 'badge-green' : 'badge-gray'}">${meeting.recording_consent_required ? 'Required' : 'Optional'}</span>
+            <span class="badge ${meeting.recording_consent_required ? 'badge-blue' : 'badge-neutral'}">${meeting.recording_consent_required ? 'Required' : 'Optional'}</span>
           </div>
         </div>
       `;
@@ -2254,7 +2254,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                         <div class="zoom-participant-row" style="flex-direction:column;align-items:stretch;gap:6px;">
                           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                             <strong style="font-size:12.5px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.attendee_name)}</strong>
-                            <span class="badge ${r.status === 'present' ? 'badge-green' : r.status === 'late' ? 'badge-blue' : r.status === 'absent' ? 'badge-red' : 'badge-neutral'}" style="font-size:10px;">${esc(String(r.status).toUpperCase())}</span>
+                            <span class="badge ${r.status === 'present' ? 'badge-blue' : r.status === 'late' ? 'badge-neutral' : r.status === 'absent' ? 'badge-red' : 'badge-neutral'}" style="font-size:10px;">${esc(String(r.status).toUpperCase())}</span>
                           </div>
                           <div style="display:flex;gap:4px;flex-wrap:wrap;">
                             ${['present', 'late', 'absent', 'excused'].map((st) => `
@@ -2268,7 +2268,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                     <div class="zoom-participant-row" style="flex-direction:column;align-items:stretch;gap:8px;">
                       <div style="display:flex;justify-content:space-between;align-items:center;">
                         <strong style="color:#fff;font-size:13px;">Your Session Check-In</strong>
-                        <span class="badge badge-green">${esc(String((roomAttendance.records || []).find((r) => r.meeting_id === meeting.id)?.status || 'present').toUpperCase())}</span>
+                        <span class="badge badge-blue">${esc(String((roomAttendance.records || []).find((r) => r.meeting_id === meeting.id)?.status || 'present').toUpperCase())}</span>
                       </div>
                       <button type="button" class="btn btn-primary btn-sm" id="room-att-checkin">Confirm Check-In</button>
                     </div>
