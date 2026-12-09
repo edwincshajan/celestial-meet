@@ -19,7 +19,7 @@ const INFO_MODALS = {
   help: {
     title: 'Celestial Meet Help & Quick Start',
     body: `
-      <p><strong>Getting Started:</strong> Sign in with one of the demo accounts (Learner, Instructor, or Administrator) or create a new account.</p>
+      <p><strong>Getting Started:</strong> Sign in with your Celestial Meet account (Learner, Instructor, or Administrator) or create a new account.</p>
       <ul>
         <li><strong>Live Meetings:</strong> Instructors can create rooms, start meetings, issue revocable invite links, share screens/whiteboards, and record sessions.</li>
         <li><strong>Guest Join:</strong> Anyone with a valid invite link can join via <code>/join/&lt;token&gt;</code> without an account unless restricted by the host.</li>

@@ -1,7 +1,8 @@
-import { apiFetch, esc, formatDateTime, showToast } from '../api.js';
+import { apiFetch, esc, formatDateTime, setCsrfToken, showToast } from '../api.js';
+import { renderIcon } from '../components/logo.js';
 
 export async function renderAdminPage(container, ctx) {
-  const { user } = ctx;
+  const { user, setUser, navigate } = ctx;
   if (user.role !== 'admin') {
     container.innerHTML = `
       <div class="card-soft-red" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -32,6 +33,81 @@ export async function renderAdminPage(container, ctx) {
       <div class="stat-card"><div class="stat-label">Library Items</div><div class="stat-value">${data.counts.library}</div></div>
       <div class="stat-card"><div class="stat-label">Recordings</div><div class="stat-value">${data.counts.recordings}</div></div>
     </div>
+
+    <section class="auth-showcase-card cm-admin-hub-card" style="border-radius:22px;margin-bottom:20px;" aria-label="Admin workspace hub and role switcher">
+      <div class="cm-admin-hub-grid">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="badge badge-blue">CONNECT. LEARN. ACHIEVE.</span>
+            <span style="font-size:11.5px;color:var(--cm-blue);font-weight:700;">Admin Only Hub</span>
+          </div>
+          <h2 style="margin:12px 0 6px;font-size:21px;color:var(--cm-text);letter-spacing:-0.015em;">
+            One calm hub for live classes, chat, exams &amp; notes
+          </h2>
+          <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;line-height:1.55;">
+            Workspace overview and instant role-preview switcher restricted exclusively to administrators.
+          </p>
+
+          <div class="auth-feature-grid">
+            <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> HD Video Rooms</div>
+            <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('chat', 15)}</span> Live Team Chat</div>
+            <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Online Exams</div>
+            <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Smart Calendar</div>
+          </div>
+
+          <div class="auth-guest-box" style="margin-top:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div>
+                <strong style="font-size:13.5px;display:block;color:var(--cm-text);">Test Meeting Guest Invite</strong>
+                <span style="font-size:12px;color:var(--cm-text-muted);">Preview guest invite access without signing out.</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="admin-guest-join-btn">Open Guest Invite →</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--cm-text-muted);">Admin Quick Role Switch</strong>
+            <span style="font-size:11.5px;color:var(--cm-blue);font-weight:600;">Admin Panel Only</span>
+          </div>
+          <div class="list-stack" style="gap:9px;">
+            <button type="button" class="auth-demo-row" data-admin-switch-email="learner@celestialmeet.edu" data-admin-switch-pass="LearnerPass!2026">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <span class="auth-demo-avatar" style="background:var(--cm-blue);">MP</span>
+                <div style="min-width:0;">
+                  <strong style="display:block;font-size:14px;">Maya Patel · Learner</strong>
+                  <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">learner@celestialmeet.edu</span>
+                </div>
+              </div>
+              <span class="badge badge-blue">Switch →</span>
+            </button>
+
+            <button type="button" class="auth-demo-row" data-admin-switch-email="instructor@celestialmeet.edu" data-admin-switch-pass="InstructorPass!2026">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <span class="auth-demo-avatar" style="background:#0F4CD4;">MC</span>
+                <div style="min-width:0;">
+                  <strong style="display:block;font-size:14px;">Dr. Marcus Chen · Instructor</strong>
+                  <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">instructor@celestialmeet.edu</span>
+                </div>
+              </div>
+              <span class="badge badge-blue">Switch →</span>
+            </button>
+
+            <button type="button" class="auth-demo-row" data-admin-switch-email="admin@celestialmeet.edu" data-admin-switch-pass="AdminPass!2026">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                <span class="auth-demo-avatar" style="background:#1E40AF;">EV</span>
+                <div style="min-width:0;">
+                  <strong style="display:block;font-size:14px;">Elena Vance · Administrator</strong>
+                  <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">admin@celestialmeet.edu</span>
+                </div>
+              </div>
+              <span class="badge badge-red">Active</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <div class="grid-2" style="margin-bottom:20px;">
       <section class="card">
@@ -308,6 +384,26 @@ export async function renderAdminPage(container, ctx) {
         });
         showToast('User status updated.');
         renderAdminPage(container, ctx);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
+
+  document.getElementById('admin-guest-join-btn')?.addEventListener('click', () => {
+    navigate('/join/demo-invite-cs301');
+  });
+
+  container.querySelectorAll('[data-admin-switch-email]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const email = btn.getAttribute('data-admin-switch-email');
+        const password = btn.getAttribute('data-admin-switch-pass');
+        const res = await apiFetch('/api/auth/login', { method: 'POST', json: { email, password } });
+        setCsrfToken(res.csrfToken);
+        setUser(res.user);
+        showToast(`Switched view to ${res.user.name} (${res.user.role})`);
+        navigate('/app');
       } catch (err) {
         showToast(err.message, 'error');
       }

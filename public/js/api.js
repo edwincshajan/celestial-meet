@@ -169,9 +169,8 @@ export function initAppSecurityAndViewport() {
     }
   });
 
-  // Global browser capture deterrents across authenticated workspace views
+  // Global browser capture & recording deterrents across website, tablet, and app pages
   const triggerGlobalVeil = (reason) => {
-    if (!window.location.pathname.startsWith('/app')) return;
     let overlay = document.getElementById('cm-global-shield');
     if (!overlay) {
       overlay = document.createElement('div');
@@ -179,10 +178,10 @@ export function initAppSecurityAndViewport() {
       overlay.className = 'cm-global-shield';
       overlay.innerHTML = `
         <div class="cm-global-shield-card">
-          <span class="badge badge-red">PROTECTED WORKSPACE</span>
-          <h2 style="margin:10px 0 6px;font-size:18px;">Capture Shortcut Deterred</h2>
+          <span class="badge badge-red">PROTECTED CONTENT · CAPTURE BLOCKED</span>
+          <h2 style="margin:10px 0 6px;font-size:18px;">Screenshots &amp; Screen Recording Disabled</h2>
           <p id="cm-global-shield-msg" style="margin:0 0 14px;font-size:13.5px;color:var(--cm-text-muted);"></p>
-          <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="cm-global-shield-resume">Resume</button>
+          <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="cm-global-shield-resume">OK, Resume</button>
         </div>
       `;
       document.body.appendChild(overlay);
@@ -195,30 +194,52 @@ export function initAppSecurityAndViewport() {
     if (msgEl) msgEl.textContent = reason;
     document.body.classList.add('cm-global-veiled');
     overlay.style.display = 'flex';
+    showToast('Security Warning: Screen capture & screenshots are disabled.', 'error');
   };
 
-  window.addEventListener('keydown', (ev) => {
-    if (!window.location.pathname.startsWith('/app')) return;
-    const isScreenshotKey = ev.key === 'PrintScreen'
-      || ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ['3', '4', '5', 's', 'S'].includes(ev.key));
-    const isPrintKey = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p';
-    if (isScreenshotKey || isPrintKey) {
+  const handleCaptureKey = (ev) => {
+    const key = String(ev.key || '');
+    const lower = key.toLowerCase();
+    const isScreenshotKey = key === 'PrintScreen'
+      || ev.keyCode === 44
+      || ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ['3', '4', '5', '6', 's'].includes(lower));
+    const isScreenRecKey = (ev.metaKey || ev.ctrlKey) && ev.altKey && lower === 'r';
+    const isPrintKey = (ev.ctrlKey || ev.metaKey) && lower === 'p';
+    if (isScreenshotKey || isScreenRecKey || isPrintKey) {
       ev.preventDefault();
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText('').catch(() => {});
-      triggerGlobalVeil('Screen capture and print shortcuts are deterred across Celestial Meet pages.');
+      triggerGlobalVeil('Warning: Taking screenshots, video captures, or printing pages is restricted across Celestial Meet.');
     }
+  };
+  window.addEventListener('keydown', handleCaptureKey, true);
+  window.addEventListener('keyup', (ev) => {
+    if (ev.key === 'PrintScreen' || ev.keyCode === 44) handleCaptureKey(ev);
   }, true);
 
   window.addEventListener('beforeprint', (ev) => {
-    if (!window.location.pathname.startsWith('/app')) return;
     ev.preventDefault();
-    triggerGlobalVeil('Printing workspace content is restricted.');
+    triggerGlobalVeil('Warning: Printing or saving this page as PDF is restricted.');
   });
 
   document.addEventListener('contextmenu', (ev) => {
-    if (!window.location.pathname.startsWith('/app')) return;
     const tag = String(ev.target?.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea') return;
+    if (tag === 'input' || tag === 'textarea' || ev.target?.isContentEditable) return;
     ev.preventDefault();
   });
+
+  document.addEventListener('dragstart', (ev) => {
+    const tag = String(ev.target?.tagName || '').toLowerCase();
+    if (tag === 'img' || tag === 'video' || tag === 'canvas') ev.preventDefault();
+  });
+
+  if (navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function') {
+    const origGetDisplayMedia = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getDisplayMedia = async (constraints) => {
+      if (!window.location.pathname.startsWith('/app/room/')) {
+        triggerGlobalVeil('Warning: Screen recording and screen capture outside an authorized meeting room are blocked.');
+        throw new DOMException('Screen capture is restricted on Celestial Meet pages.', 'NotAllowedError');
+      }
+      return origGetDisplayMedia(constraints);
+    };
+  }
 }

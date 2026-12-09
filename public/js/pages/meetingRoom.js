@@ -259,12 +259,15 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     if (audioEl.srcObject !== stream) {
       audioEl.srcObject = stream;
     }
+    const peerRecord = participants.find((p) => p.id === remoteId);
+    const shouldMute = peerRecord ? !peerRecord.audio_enabled : false;
     audioEl.volume = 1;
-    audioEl.muted = false;
+    audioEl.muted = shouldMute;
     if (zoomSettings.speakerDeviceId && typeof audioEl.setSinkId === 'function') {
       audioEl.setSinkId(zoomSettings.speakerDeviceId).catch(() => {});
     }
     const tryPlay = () => {
+      if (audioEl.muted) return;
       const p = audioEl.play();
       if (p && typeof p.catch === 'function') {
         p.catch((err) => {
@@ -283,9 +286,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     const wasBlocked = audioPlayBlocked;
     audioPlayBlocked = false;
     document.querySelectorAll('#cm-remote-audio-sink audio').forEach((el) => {
-      el.muted = false;
+      const remoteId = String(el.id || '').replace('cm-remote-audio-', '');
+      const peerRecord = participants.find((p) => p.id === remoteId);
+      el.muted = peerRecord ? !peerRecord.audio_enabled : false;
       el.volume = 1;
-      el.play().catch(() => {});
+      if (!el.muted) el.play().catch(() => {});
     });
     document.querySelectorAll('#room-video-grid video, #shared-screen-video').forEach((v) => {
       v.play().catch(() => {});
@@ -342,6 +347,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
   const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${wsProto}//${window.location.host}/ws/signaling?meetingId=${encodeURIComponent(meeting.id)}&ticket=${encodeURIComponent(ticketObj.ticket)}`);
+  ws.addEventListener('open', () => {
+    ws.send(JSON.stringify({ type: 'media_state', audioEnabled, videoEnabled, screenSharing }));
+  });
+  const onRoomPointerUnlock = () => unlockRemoteAudioPlayback();
+  container.addEventListener('pointerdown', onRoomPointerUnlock);
 
   const elapsedInterval = setInterval(() => {
     const el = document.getElementById('zoom-elapsed-timer');
@@ -527,6 +537,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     raisedHands.clear();
     window.removeEventListener('keydown', onRoomKeyDown);
     window.removeEventListener('keyup', onRoomKeyUp);
+    container.removeEventListener('pointerdown', onRoomPointerUnlock);
     stopAudioMeter();
     try { ws.close(); } catch { /* ignore */ }
     for (const id of [...peers.keys()]) closePeerConnection(id);
@@ -692,6 +703,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       if (existing && (existing.iceConnectionState === 'failed' || existing.iceConnectionState === 'closed' || existing.connectionState === 'failed')) {
         closePeerConnection(msg.participantId);
       }
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'media_state', audioEnabled, videoEnabled, screenSharing }));
+      }
       await refreshRoomData();
     } else if (msg.type === 'offer') {
       try {
@@ -784,6 +798,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
           audioEnabled = false;
           stopAudioMeter();
           localStream?.getAudioTracks().forEach((t) => { t.enabled = false; });
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'media_state', audioEnabled: false, videoEnabled, screenSharing }));
+          }
           showToast('Host muted your microphone.');
         } else if (msg.action === 'make_cohost') {
           ticketObj.role = 'cohost';
@@ -838,6 +855,14 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         targetP.audio_enabled = msg.audioEnabled ? 1 : 0;
         targetP.video_enabled = msg.videoEnabled ? 1 : 0;
         targetP.screen_sharing = msg.screenSharing ? 1 : 0;
+        const remoteAudioEl = document.getElementById(`cm-remote-audio-${targetP.id}`);
+        if (remoteAudioEl) {
+          remoteAudioEl.muted = !targetP.audio_enabled;
+          if (targetP.audio_enabled) {
+            remoteAudioEl.volume = 1;
+            remoteAudioEl.play().catch(() => {});
+          }
+        }
         if (shareChanged) {
           draw();
         } else {
@@ -1146,7 +1171,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       const tile = document.createElement('div');
       tile.className = `zoom-tile ${p.audio_enabled ? 'speaking' : ''}`;
       const liveVidTracks = stream ? stream.getVideoTracks().filter((t) => t.readyState === 'live' && t.enabled) : [];
-      const hasActiveVideo = Boolean(liveVidTracks.length && (p.video_enabled || p.screen_sharing || liveVidTracks.some((t) => !t.muted)));
+      const hasActiveVideo = Boolean(liveVidTracks.length && (p.video_enabled || p.screen_sharing));
       if (hasActiveVideo) {
         const vid = document.createElement('video');
         vid.autoplay = true;
@@ -1329,6 +1354,21 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     }
     pc.addTrack(track, stream);
     return true;
+  }
+
+  async function syncAllPeersMediaTracks() {
+    if (!localStream) return;
+    for (const [remoteId, pc] of peers.entries()) {
+      let needsOffer = false;
+      for (const track of localStream.getTracks()) {
+        if (track.kind === 'video' && screenSharing && screenStream?.getVideoTracks().length) continue;
+        const changed = await attachLocalTrackToPeer(pc, track, localStream);
+        if (changed) needsOffer = true;
+      }
+      if (needsOffer && pc.signalingState === 'stable') {
+        await negotiateWithPeer(remoteId, pc);
+      }
+    }
   }
 
   async function tryAcquireSingleKind(kind) {
@@ -3012,9 +3052,13 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       if (!localStream || !localStream.getAudioTracks().some((t) => t.readyState === 'live')) return requestMedia(true, videoEnabled);
       audioEnabled = !audioEnabled;
       localStream.getAudioTracks().forEach((t) => { t.enabled = audioEnabled; });
-      unlockRemoteAudioPlayback();
-      if (audioEnabled) startAudioMeter();
-      else stopAudioMeter();
+      if (audioEnabled) {
+        await syncAllPeersMediaTracks();
+        unlockRemoteAudioPlayback();
+        startAudioMeter();
+      } else {
+        stopAudioMeter();
+      }
       ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'media_state', audioEnabled, videoEnabled, screenSharing }));
       draw();
     });
@@ -3023,6 +3067,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       if (!localStream || !localStream.getVideoTracks().some((t) => t.readyState === 'live')) return requestMedia(audioEnabled, true);
       videoEnabled = !videoEnabled;
       localStream.getVideoTracks().forEach((t) => { t.enabled = videoEnabled; });
+      if (videoEnabled && !screenSharing) {
+        await syncAllPeersMediaTracks();
+      }
       unlockRemoteAudioPlayback();
       ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'media_state', audioEnabled, videoEnabled, screenSharing }));
       draw();

@@ -1,5 +1,5 @@
 import { apiFetch, esc, renderThemeToggleBtn, setCsrfToken, showToast } from '../api.js';
-import { renderIcon, renderLogo } from '../components/logo.js';
+import { renderLogo } from '../components/logo.js';
 
 export async function renderAuthPage(root, ctx, mode = 'signin') {
   const { navigate, setUser, query } = ctx;
@@ -109,7 +109,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         return;
       }
       navigate(`/signin?next=${encodeURIComponent('/app/admin')}`);
-      showToast('Sign in with an Administrator account (or Elena Vance Demo) to open SSO Connect.');
+      showToast('Sign in with an Administrator account to open SSO Connect.');
     });
     backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
   }
@@ -140,7 +140,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
             </div>
           </div>
         ` : ''}
-        <div class="auth-split-grid">
+        <div class="auth-split-grid auth-single">
           <section class="cm-auth-card" style="display:flex;flex-direction:column;justify-content:space-between;">
             <div>
               <div class="cm-mob-only-btn" style="justify-content:flex-end;width:100%;margin-bottom:8px;">
@@ -228,79 +228,6 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
               ${!isSignIn ? `<p class="cm-auth-terms">By creating an account you agree to our Academic Terms of Use &amp; Privacy Policy.</p>` : ''}
             </div>
           </section>
-
-          <aside class="auth-showcase-card" style="border-radius:22px;" aria-label="Workspace overview and demo accounts">
-            <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="badge badge-blue">CONNECT. LEARN. ACHIEVE.</span>
-                <span style="font-size:11.5px;color:var(--cm-blue);font-weight:700;">Instant Access</span>
-              </div>
-              <h2 style="margin:14px 0 6px;font-size:21px;color:var(--cm-text);letter-spacing:-0.015em;">
-                One calm hub for live classes, chat, exams &amp; notes
-              </h2>
-              <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;line-height:1.55;">
-                Sign in with your account or tap any demo role below to explore Celestial Meet right away.
-              </p>
-
-              <div class="auth-feature-grid">
-                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> HD Video Rooms</div>
-                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('chat', 15)}</span> Live Team Chat</div>
-                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Online Exams</div>
-                <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Smart Calendar</div>
-              </div>
-            </div>
-
-            <div>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <strong style="font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--cm-text-muted);">One-Click Demo Role Login</strong>
-                <span style="font-size:11.5px;color:var(--cm-blue);font-weight:600;">Live API Auth</span>
-              </div>
-              <div class="list-stack" style="gap:9px;">
-                <button type="button" class="auth-demo-row" data-demo-email="learner@celestialmeet.edu" data-demo-pass="LearnerPass!2026">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="auth-demo-avatar" style="background:var(--cm-blue);">MP</span>
-                    <div style="min-width:0;">
-                      <strong style="display:block;font-size:14px;">Maya Patel · Learner</strong>
-                      <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">learner@celestialmeet.edu</span>
-                    </div>
-                  </div>
-                  <span class="badge badge-blue">Sign In →</span>
-                </button>
-
-                <button type="button" class="auth-demo-row" data-demo-email="instructor@celestialmeet.edu" data-demo-pass="InstructorPass!2026">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="auth-demo-avatar" style="background:#0F4CD4;">MC</span>
-                    <div style="min-width:0;">
-                      <strong style="display:block;font-size:14px;">Dr. Marcus Chen · Instructor</strong>
-                      <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">instructor@celestialmeet.edu</span>
-                    </div>
-                  </div>
-                  <span class="badge badge-blue">Sign In →</span>
-                </button>
-
-                <button type="button" class="auth-demo-row" data-demo-email="admin@celestialmeet.edu" data-demo-pass="AdminPass!2026">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                    <span class="auth-demo-avatar" style="background:#1E40AF;">EV</span>
-                    <div style="min-width:0;">
-                      <strong style="display:block;font-size:14px;">Elena Vance · Administrator</strong>
-                      <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">admin@celestialmeet.edu</span>
-                    </div>
-                  </div>
-                  <span class="badge badge-red">Sign In →</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="auth-guest-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                <div>
-                  <strong style="font-size:13.5px;display:block;color:var(--cm-text);">Joining as a Meeting Guest?</strong>
-                  <span style="font-size:12px;color:var(--cm-text-muted);">Test guest invite access without signing in.</span>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="demo-guest-join-btn">Open Guest Invite →</button>
-              </div>
-            </div>
-          </aside>
         </div>
       </main>
       </div>
@@ -334,7 +261,6 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     document.getElementById('switch-to-register')?.addEventListener('click', () => switchMode('register'));
     document.getElementById('switch-to-signin')?.addEventListener('click', () => switchMode('signin'));
     document.getElementById('switch-to-signin-top')?.addEventListener('click', () => switchMode('signin'));
-    document.getElementById('demo-guest-join-btn')?.addEventListener('click', () => navigate('/join/demo-invite-cs301'));
 
     document.getElementById('auth-pw-toggle')?.addEventListener('click', () => {
       const pwInput = document.getElementById('auth-password');
@@ -397,17 +323,6 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         errBox.textContent = err.message;
         errBox.style.display = 'block';
       }
-    });
-
-    root.querySelectorAll('[data-demo-email]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        try {
-          await doLogin(btn.getAttribute('data-demo-email'), btn.getAttribute('data-demo-pass'));
-        } catch (err) {
-          errBox.textContent = err.message;
-          errBox.style.display = 'block';
-        }
-      });
     });
   }
 

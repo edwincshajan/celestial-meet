@@ -698,6 +698,24 @@ button, input, select, textarea {
   gap: 24px;
   align-items: stretch;
 }
+.auth-split-grid.auth-single {
+  grid-template-columns: minmax(0, 520px);
+  justify-content: center;
+}
+.auth-split-grid.auth-single .cm-auth-card {
+  width: 100%;
+}
+.cm-admin-hub-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .cm-admin-hub-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .auth-form-card {
   padding: 28px;
   border-radius: var(--cm-radius-lg);
@@ -7079,4 +7097,20 @@ body.cm-global-veiled #app-root {
   background: #111622;
   border-color: #273248;
   color: #F8FAFC;
+}
+img, video, canvas, svg {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media print {
+  body * { display: none !important; }
+  body::before {
+    content: "Protected Celestial Meet Content — Screenshots, Screen Recording & Printing Disabled";
+    display: block;
+    padding: 48px 24px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+  }
 }

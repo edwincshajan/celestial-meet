@@ -12,7 +12,6 @@ export async function renderCommHubPage(container, ctx) {
     <div class="cm-comm-hub">
       <header class="cm-comm-switchbar">
         <div class="cm-comm-switch-left">
-          <button type="button" class="tg-light-btn sm cm-mob-only-btn" id="comm-home-back" aria-label="Back to Home">←</button>
           <div class="cm-comm-seg" role="tablist" aria-label="Chat and Mail switcher">
             <button type="button" class="cm-comm-tab ${activeTab === 'chat' ? 'active' : ''}" data-comm-tab="chat" role="tab" aria-selected="${activeTab === 'chat' ? 'true' : 'false'}">💬 Chat</button>
             <button type="button" class="cm-comm-tab ${activeTab === 'mail' ? 'active' : ''}" data-comm-tab="mail" role="tab" aria-selected="${activeTab === 'mail' ? 'true' : 'false'}">✉️ Mail</button>
@@ -70,7 +69,6 @@ export async function renderCommHubPage(container, ctx) {
     else await renderChatPage(mount, hubCtx);
   }
 
-  document.getElementById('comm-home-back')?.addEventListener('click', () => ctx.navigate('/app'));
   container.querySelectorAll('[data-comm-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const next = btn.getAttribute('data-comm-tab');
@@ -560,7 +558,6 @@ export async function renderChatPage(container, ctx) {
           <div class="tg-sidebar-head" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 14px 10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;">
-                ${embeddedInHub ? '' : `<button type="button" class="tg-light-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>`}
                 <strong style="font-size:18px;font-weight:800;color:var(--cm-text);letter-spacing:-0.01em;">Chats</strong>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
@@ -752,7 +749,6 @@ export async function renderChatPage(container, ctx) {
     drawMessages();
 
     document.getElementById('chat-goto-meetings')?.addEventListener('click', () => navigate('/app/meetings'));
-    document.getElementById('tg-home-back')?.addEventListener('click', () => navigate('/app'));
     document.getElementById('tg-mobile-back')?.addEventListener('click', () => { mobileThreadOpen = false; draw(); });
     document.getElementById('tg-new-chat-btn')?.addEventListener('click', () => { newChatOpen = !newChatOpen; draw(); });
     document.getElementById('tg-close-new-chat')?.addEventListener('click', () => { newChatOpen = false; draw(); });
