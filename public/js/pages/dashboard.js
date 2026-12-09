@@ -1,6 +1,5 @@
 import { apiFetch, esc, formatDateTime, renderThemeToggleBtn, showToast } from '../api.js';
 import { renderIcon } from '../components/logo.js';
-import { openMobileInstallModal } from '../components/pwaInstall.js';
 
 function humanizeType(s) {
   return String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -112,9 +111,6 @@ export async function renderDashboardPage(container, ctx) {
           </div>
         </div>
         <div class="cm-home-actions">
-          <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:7px 14px;" id="dash-share-btn">
-            Share Link
-          </button>
           ${user.role === 'admin' ? `
             <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:7px 14px;" id="dash-admin-diag">Admin</button>
           ` : ''}
@@ -346,7 +342,6 @@ export async function renderDashboardPage(container, ctx) {
     document.getElementById('dash-avatar-profile')?.addEventListener('click', () => navigate('/app/profile'));
     document.getElementById('dash-new-meeting')?.addEventListener('click', () => navigate('/app/meetings?create=1'));
     document.getElementById('dash-admin-diag')?.addEventListener('click', () => navigate('/app/admin'));
-    document.getElementById('dash-share-btn')?.addEventListener('click', openMobileInstallModal);
 
     container.querySelectorAll('[data-dash-filter]').forEach((chip) => {
       chip.addEventListener('click', () => {
