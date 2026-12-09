@@ -403,7 +403,6 @@ export async function renderCalendarPage(container, ctx) {
             <button type="button" role="tab" aria-selected="${viewMode === 'week'}" class="cal-seg-btn ${viewMode === 'week' ? 'active' : ''}" data-view="week">Week</button>
             <button type="button" role="tab" aria-selected="${viewMode === 'agenda'}" class="cal-seg-btn ${viewMode === 'agenda' ? 'active' : ''}" data-view="agenda">Agenda</button>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" id="cal-open-scheduler">Schedule</button>
           <button type="button" class="btn btn-primary btn-sm" id="cal-add-btn">+ New Event</button>
         </div>
       </header>
@@ -472,7 +471,6 @@ export async function renderCalendarPage(container, ctx) {
     document.getElementById('cal-tz')?.addEventListener('change', (e) => { selectedTimezone = e.target.value; draw(); });
     document.getElementById('cal-add-btn')?.addEventListener('click', () => { editingEvent = null; prefillDayKey = selectedDayKey; showModal = true; drawModal(); });
     document.getElementById('add-on-day-btn')?.addEventListener('click', () => { editingEvent = null; prefillDayKey = selectedDayKey; showModal = true; drawModal(); });
-    document.getElementById('cal-open-scheduler')?.addEventListener('click', () => navigate('/app/scheduler'));
 
     const jumpToday = () => { cursorDate = new Date(); selectedDayKey = toTzDayKey(new Date(), selectedTimezone); draw(); };
     document.getElementById('cal-today')?.addEventListener('click', jumpToday);

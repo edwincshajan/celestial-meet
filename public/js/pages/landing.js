@@ -4,9 +4,8 @@ import { getPwaStatus, openMobileInstallModal } from '../components/pwaInstall.j
 
 const SUITE_MODULES = [
   { id: 'meetings', route: '/app/meetings', title: 'Meetings', category: 'Communication', icon: 'meetings', tone: 'blue', desc: 'Host virtual meetings with WebRTC video, screen sharing, waiting rooms, and hashed invite tokens.' },
-  { id: 'chat', route: '/app/chat', title: 'Chat', category: 'Communication', icon: 'chat', tone: 'blue', desc: 'Connect learners and educators across course channels and live sessions with instant messaging.' },
-  { id: 'mail', route: '/app/mail', title: 'Mail & Calendar', category: 'Communication', icon: 'mail', tone: 'blue', desc: 'Coordinate course inbox threads alongside your academic calendar and event reminders.' },
-  { id: 'scheduler', route: '/app/scheduler', title: 'Schedule', category: 'Communication', icon: 'scheduler', tone: 'blue', desc: 'Share availability windows and let students or external guests book rooms automatically.' },
+  { id: 'chat', route: '/app/chat', title: 'Chat & Mail', category: 'Communication', icon: 'chat', tone: 'blue', desc: 'Connect learners and educators with instant messaging, voice notes, and course inbox in one view.' },
+  { id: 'calendar', route: '/app/calendar', title: 'Calendar', category: 'Communication', icon: 'calendar', tone: 'blue', desc: 'Coordinate academic schedules, upcoming classes, exams, and event reminders seamlessly.' },
   { id: 'whiteboard', route: '/app/meetings', title: 'Live Meeting Whiteboard', category: 'Productivity', icon: 'whiteboard', tone: 'blue', desc: 'Collaborate inside live meetings on a synced digital canvas with shapes, arrows, notes, and PNG export.' },
   { id: 'videos', route: '/app/videos', title: 'Video Management', category: 'Productivity', icon: 'videos', tone: 'blue', desc: 'Organize class recordings and seminar replays into curated channels.' },
   { id: 'visitors', route: '/app/visitors', title: 'Visitor Management', category: 'Spaces', icon: 'visitors', tone: 'blue', desc: 'Issue time-bound guest passes and manage check-in/check-out logs for campus visitors.' },

@@ -14,9 +14,7 @@ import { renderMeetingRoomPage } from './pages/meetingRoom.js';
 import { renderMeetingsPage } from './pages/meetings.js';
 import { renderProfilePage } from './pages/profile.js';
 import {
-  renderChatPage,
-  renderMailPage,
-  renderSchedulerPage,
+  renderCommHubPage,
   renderVideosPage,
   renderVisitorsPage,
 } from './pages/suitePages.js';
@@ -31,16 +29,14 @@ const root = document.getElementById('app-root');
 const PRIMARY_NAV = [
   { path: '/app', label: 'Home', icon: 'dashboard' },
   { path: '/app/meetings', label: 'Meetings', icon: 'meetings' },
-  { path: '/app/chat', label: 'Chat', icon: 'chat' },
+  { path: '/app/chat', label: 'Chat & Mail', icon: 'chat' },
   { path: '/app/calendar', label: 'Calendar', icon: 'calendar' },
   { path: '/app/exams', label: 'Exams', icon: 'exams' },
   { path: '/app/attendance', label: 'Attendance', icon: 'attendance' },
   { path: '/app/library', label: 'Library', icon: 'library' },
-  { path: '/app/mail', label: 'Mail', icon: 'mail' },
 ];
 
 const MORE_NAV = [
-  { path: '/app/scheduler', label: 'Schedule', icon: 'scheduler' },
   { path: '/app/videos', label: 'Videos', icon: 'videos' },
   { path: '/app/visitors', label: 'Visitors', icon: 'visitors', roles: ['instructor', 'admin'] },
   { path: '/app/profile', label: 'My Profile', icon: 'user' },
@@ -70,13 +66,18 @@ function renderAuthenticatedShell(pathname, query) {
     pathname.startsWith('/app/meetings') ||
     pathname.startsWith('/app/library') ||
     pathname.startsWith('/app/chat') ||
+    pathname.startsWith('/app/mail') ||
     pathname.startsWith('/app/profile')
   );
   const isChatFull = pathname.startsWith('/app/chat') || pathname.startsWith('/app/mail');
   const isBookmarkedView = pathname.startsWith('/app/library') && query?.get('bookmarked') === '1';
 
   const renderNavBtn = (item) => {
-    const active = item.path === '/app' ? (pathname === '/app' || pathname === '/app/') : (pathname === item.path || pathname.startsWith(item.path + '/'));
+    const active = item.path === '/app'
+      ? (pathname === '/app' || pathname === '/app/')
+      : item.path === '/app/chat'
+        ? (pathname.startsWith('/app/chat') || pathname.startsWith('/app/mail'))
+        : (pathname === item.path || pathname.startsWith(item.path + '/'));
     return `
       <button type="button" class="nav-item ${active ? 'active' : ''}" data-sb-nav="${esc(item.path)}">
         ${renderIcon(item.icon, 17)}
@@ -281,9 +282,9 @@ async function renderRoute() {
       if (pathname === '/app/attendance') { await renderAttendancePage(main, ctx); return; }
       if (pathname === '/app/calendar') { await renderCalendarPage(main, ctx); return; }
       if (pathname === '/app/library') { await renderLibraryPage(main, ctx); return; }
-      if (pathname === '/app/chat') { await renderChatPage(main, ctx); return; }
-      if (pathname === '/app/mail') { await renderMailPage(main, ctx); return; }
-      if (pathname === '/app/scheduler') { await renderSchedulerPage(main, ctx); return; }
+      if (pathname === '/app/chat') { await renderCommHubPage(main, { ...ctx, initialTab: query?.get('tab') === 'mail' ? 'mail' : 'chat' }); return; }
+      if (pathname === '/app/mail') { await renderCommHubPage(main, { ...ctx, initialTab: 'mail' }); return; }
+      if (pathname === '/app/scheduler') { navigate('/app/calendar'); return; }
       if (pathname === '/app/whiteboard') { navigate('/app/meetings'); return; }
       if (pathname === '/app/videos') { await renderVideosPage(main, ctx); return; }
       if (pathname === '/app/mobile') { renderMobileAppPage(main, ctx); return; }

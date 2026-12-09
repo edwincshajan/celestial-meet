@@ -15,24 +15,7 @@ export function renderProfilePage(container, ctx) {
   const firstName = getProfileGreetingName(user.name);
   const initials = (user.name || 'U').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
   const savedLang = localStorage.getItem('cm_pref_lang') || 'English';
-  const isStaff = user.role === 'instructor' || user.role === 'admin';
   let settingsExpanded = query?.get('settings') === '1';
-
-  const ALL_WORKSPACE_TOOLS = [
-    { path: '/app', label: 'Home Workspace', sub: 'Search, live summary & cards', icon: 'dashboard', tone: 'blue' },
-    { path: '/app/meetings', label: 'Meetings & Classes', sub: 'Live video rooms & recordings', icon: 'meetings', tone: 'blue' },
-    { path: '/app/chat', label: 'Team Chat', sub: 'WhatsApp-style group & direct chat', icon: 'chat', tone: 'blue' },
-    { path: '/app/calendar', label: 'Academic Calendar', sub: 'Classes, exams & schedules', icon: 'calendar', tone: 'black' },
-    { path: '/app/exams', label: 'Online Exams', sub: 'Timed tests & instant grades', icon: 'exams', tone: 'red' },
-    { path: '/app/attendance', label: 'Attendance Tracker', sub: 'Live check-ins & roll call', icon: 'attendance', tone: 'blue' },
-    { path: '/app/library', label: 'Digital Library', sub: 'Books, guides & protected notes', icon: 'library', tone: 'blue' },
-    { path: '/app/mail', label: 'Inbox & Mail', sub: 'Course notices & announcements', icon: 'mail', tone: 'black' },
-    { path: '/app/scheduler', label: 'Schedule', sub: '1:1 appointments & office hours', icon: 'scheduler', tone: 'blue' },
-    { path: '/app/videos', label: 'Video Channels', sub: 'Curated lecture replays', icon: 'videos', tone: 'black' },
-    ...(isStaff ? [{ path: '/app/visitors', label: 'Visitor Passes', sub: 'Campus guest pass check-ins', icon: 'visitors', tone: 'black' }] : []),
-    ...(user.role === 'admin' ? [{ path: '/app/admin', label: 'Admin Console', sub: 'Users, SSO setup & diagnostics', icon: 'admin', tone: 'red' }] : []),
-    { path: '/app/mobile', label: 'Phone App & QR', sub: 'Install on iOS & Android', icon: 'mobile', tone: 'blue' },
-  ];
 
   function openPreferencesModal() {
     document.getElementById('cm-profile-modal')?.remove();
@@ -170,21 +153,6 @@ export function renderProfilePage(container, ctx) {
               ${renderIcon('chevronRight', 18)}
             </button>
           </div>
-
-          <div class="cm-profile-section-lbl" style="margin-top:16px;">All Application Tools</div>
-          <div class="cm-settings-drawer" style="margin-top:0;">
-            <div class="cm-settings-grid">
-              ${ALL_WORKSPACE_TOOLS.map((item) => `
-                <button type="button" class="cm-settings-tile" data-prof-nav="${esc(item.path)}">
-                  <span class="cm-settings-tile-icon ${esc(item.tone)}">${renderIcon(item.icon, 17)}</span>
-                  <span style="min-width:0;">
-                    <strong style="display:block;font-size:13.5px;color:var(--cm-black);">${esc(item.label)}</strong>
-                    <span style="display:block;font-size:11.5px;color:var(--cm-text-muted);">${esc(item.sub)}</span>
-                  </span>
-                </button>
-              `).join('')}
-            </div>
-          </div>
         ` : `
           <div class="cm-profile-hero">
             <div class="cm-profile-av-box">
@@ -205,7 +173,7 @@ export function renderProfilePage(container, ctx) {
                 <span class="cm-settings-tile-icon">${renderIcon('settings', 18)}</span>
                 <span>
                   <strong style="display:block;font-size:15px;">Settings</strong>
-                  <span class="cm-profile-row-sub">Preferences, theme, favorites &amp; all app tools</span>
+                  <span class="cm-profile-row-sub">Appearance, language, favorites &amp; downloads</span>
                 </span>
               </span>
               ${renderIcon('chevronRight', 18)}

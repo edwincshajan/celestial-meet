@@ -4,9 +4,85 @@ function initials(name) {
   return String(name || 'C').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
 }
 
-// 1. TELEGRAM-STYLE MESSAGING CHAT (CELESTIAL THEME)
+// 1. UNIFIED CHAT & MAIL HUB + TELEGRAM-STYLE MESSAGING CHAT (CELESTIAL THEME)
+export async function renderCommHubPage(container, ctx) {
+  let activeTab = ctx.initialTab === 'mail' ? 'mail' : 'chat';
+
+  container.innerHTML = `
+    <div class="cm-comm-hub">
+      <header class="cm-comm-switchbar">
+        <div class="cm-comm-switch-left">
+          <button type="button" class="tg-light-btn sm cm-mob-only-btn" id="comm-home-back" aria-label="Back to Home">←</button>
+          <div class="cm-comm-seg" role="tablist" aria-label="Chat and Mail switcher">
+            <button type="button" class="cm-comm-tab ${activeTab === 'chat' ? 'active' : ''}" data-comm-tab="chat" role="tab" aria-selected="${activeTab === 'chat' ? 'true' : 'false'}">💬 Chat</button>
+            <button type="button" class="cm-comm-tab ${activeTab === 'mail' ? 'active' : ''}" data-comm-tab="mail" role="tab" aria-selected="${activeTab === 'mail' ? 'true' : 'false'}">✉️ Mail</button>
+          </div>
+        </div>
+        <div class="cm-comm-switch-right">
+          <span class="cm-comm-hint">Chat &amp; Mail Workspace</span>
+          ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
+        </div>
+      </header>
+      <div id="cm-comm-stage" class="cm-comm-stage"></div>
+    </div>
+  `;
+
+  const stage = document.getElementById('cm-comm-stage');
+  const syncTabButtons = () => {
+    container.querySelectorAll('[data-comm-tab]').forEach((btn) => {
+      const isAct = btn.getAttribute('data-comm-tab') === activeTab;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+  };
+
+  async function switchTab(nextTab, updateUrl = true) {
+    activeTab = nextTab === 'mail' ? 'mail' : 'chat';
+    syncTabButtons();
+    if (updateUrl) {
+      const targetUrl = activeTab === 'mail' ? '/app/chat?tab=mail' : '/app/chat';
+      if (window.location.pathname + window.location.search !== targetUrl) {
+        window.history.replaceState({}, '', targetUrl);
+      }
+    }
+    if (typeof window.__cmRoomCleanup === 'function') {
+      try { window.__cmRoomCleanup(); } catch { /* ignore */ }
+    }
+    const mount = document.createElement('div');
+    mount.className = 'cm-comm-pane';
+    mount.innerHTML = `
+      <div class="boot-loading" role="status" aria-live="polite" style="min-height:240px;">
+        <div class="boot-spinner" aria-hidden="true"></div>
+        <span>${activeTab === 'mail' ? 'Loading Mail…' : 'Loading Chat…'}</span>
+      </div>
+    `;
+    stage.replaceChildren(mount);
+    const hubCtx = {
+      ...ctx,
+      embeddedInHub: true,
+      navigate: (target) => {
+        if (target === '/app/chat') { switchTab('chat', true); return; }
+        if (target === '/app/mail' || target === '/app/chat?tab=mail') { switchTab('mail', true); return; }
+        ctx.navigate(target);
+      },
+    };
+    if (activeTab === 'mail') await renderMailPage(mount, hubCtx);
+    else await renderChatPage(mount, hubCtx);
+  }
+
+  document.getElementById('comm-home-back')?.addEventListener('click', () => ctx.navigate('/app'));
+  container.querySelectorAll('[data-comm-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const next = btn.getAttribute('data-comm-tab');
+      if (next !== activeTab) switchTab(next, true);
+    });
+  });
+
+  await switchTab(activeTab, false);
+}
+
 export async function renderChatPage(container, ctx) {
-  const { user, navigate } = ctx;
+  const { user, navigate, embeddedInHub } = ctx;
   const data = await apiFetch('/api/chat/channels');
   let channels = data.channels || [];
   let contacts = data.contacts || [];
@@ -484,11 +560,11 @@ export async function renderChatPage(container, ctx) {
           <div class="tg-sidebar-head" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 14px 10px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
               <div style="display:flex;align-items:center;gap:8px;">
-                <button type="button" class="tg-light-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>
+                ${embeddedInHub ? '' : `<button type="button" class="tg-light-btn sm cm-mob-only-btn" id="tg-home-back" aria-label="Back to Home">←</button>`}
                 <strong style="font-size:18px;font-weight:800;color:var(--cm-text);letter-spacing:-0.01em;">Chats</strong>
               </div>
               <div style="display:flex;align-items:center;gap:6px;">
-                ${renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
+                ${embeddedInHub ? '' : renderThemeToggleBtn({ extraClass: 'cm-mob-only-btn' })}
                 <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:6px 12px;font-size:12px;" id="tg-new-chat-btn" aria-label="Start New Chat">
                   ${newChatOpen ? '✕ Close' : '+ New Chat'}
                 </button>
@@ -910,7 +986,7 @@ export async function renderChatPage(container, ctx) {
 
 // 2. MAIL
 export async function renderMailPage(container, ctx) {
-  const { navigate } = ctx;
+  const { navigate, embeddedInHub } = ctx;
   let box = 'inbox';
   let messages = [];
   let dir = [];
@@ -994,7 +1070,7 @@ export async function renderMailPage(container, ctx) {
 
           <div class="mail-topbar-actions">
             <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="mail-refresh-btn">Refresh</button>
-            <button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-chat">Team Chat</button>
+            ${embeddedInHub ? '' : `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-chat">Team Chat</button>`}
             <button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-cal">Calendar</button>
             <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="mail-open-compose">+ Compose</button>
           </div>

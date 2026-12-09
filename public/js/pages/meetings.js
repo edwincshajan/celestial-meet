@@ -360,7 +360,7 @@ export async function renderMeetingsPage(container, ctx) {
       <div class="modal-card" style="max-width:700px;" role="dialog" aria-modal="true" aria-labelledby="mtg-create-title">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
           <div>
-            <span class="badge ${isSchedule ? 'badge-blue' : 'badge-red'}">${isSchedule ? 'Schedule Zoom-Model Meeting' : 'New Meeting Studio'}</span>
+            <span class="badge ${isSchedule ? 'badge-blue' : 'badge-red'}">${isSchedule ? 'Schedule Meeting' : 'New Meeting'}</span>
             <h2 id="mtg-create-title" style="margin:6px 0 0;font-size:20px;">${isSchedule ? 'Schedule a Meeting' : 'Start a New Meeting'}</h2>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" id="close-mtg-modal" aria-label="Close">✕</button>
@@ -586,7 +586,7 @@ export async function renderMeetingsPage(container, ctx) {
             ${renderIcon('chevronLeft', 18)}
           </button>
           <div>
-            <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">Meetings &amp; Zoom Studio</h1>
+            <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">Meetings</h1>
             <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);" id="mtg-live-clock">${esc(timeStr)} · ${esc(dateStr)} · Auto-Attendance Active</p>
           </div>
         </div>
@@ -598,7 +598,7 @@ export async function renderMeetingsPage(container, ctx) {
         </div>
       </header>
 
-      <div class="cm-chip-rail cm-chip-wrap" style="margin-bottom:12px;" aria-label="Zoom quick actions">
+      <div class="cm-chip-rail cm-chip-wrap" style="margin-bottom:12px;" aria-label="Meeting quick actions">
         ${isStaff ? `
           <button type="button" class="cm-chip active-blue" id="hub-quick-new-shortcut">New Meeting</button>
           <button type="button" class="cm-chip" id="hub-join-meeting">Join with Code</button>
