@@ -123,7 +123,8 @@ export async function handleLibraryRoutes(
     if (resRow.visibility === 'instructors_only' && session.user.role === 'learner') {
       throw new HttpError(403, 'FORBIDDEN', 'This resource is restricted to instructors and administrators.');
     }
-    if (Number(resRow.allow_download) === 0) {
+    const inlineMode = url.searchParams.get('inline') === '1';
+    if (Number(resRow.allow_download) === 0 && !inlineMode) {
       recordAuditEvent(db, {
         actorUserId: session.user_id,
         entityType: 'library_resource',
@@ -137,7 +138,6 @@ export async function handleLibraryRoutes(
     const buf = storage.readObject(String(resRow.storage_key));
     if (!buf) throw new HttpError(404, 'FILE_NOT_FOUND', 'File missing from private storage.');
 
-    const inlineMode = url.searchParams.get('inline') === '1';
     const disposition = inlineMode ? 'inline' : 'attachment';
     const safeName = String(resRow.file_name || 'resource').replace(/"/g, '');
     res.writeHead(200, {

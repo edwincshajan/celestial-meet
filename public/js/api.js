@@ -146,3 +146,79 @@ export function initThemeSystem() {
     toggleTheme();
   });
 }
+
+let appGuardsBound = false;
+export function initAppSecurityAndViewport() {
+  if (appGuardsBound) return;
+  appGuardsBound = true;
+
+  // Prevent browser pinch / gesture / wheel zoom across web, tablet, and mobile
+  const preventZoom = (ev) => ev.preventDefault();
+  document.addEventListener('gesturestart', preventZoom, { passive: false });
+  document.addEventListener('gesturechange', preventZoom, { passive: false });
+  document.addEventListener('gestureend', preventZoom, { passive: false });
+  window.addEventListener('wheel', (ev) => {
+    if (ev.ctrlKey || ev.metaKey) ev.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchmove', (ev) => {
+    if (ev.touches && ev.touches.length > 1) ev.preventDefault();
+  }, { passive: false });
+  window.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ['+', '-', '=', '0'].includes(ev.key)) {
+      ev.preventDefault();
+    }
+  });
+
+  // Global browser capture deterrents across authenticated workspace views
+  const triggerGlobalVeil = (reason) => {
+    if (!window.location.pathname.startsWith('/app')) return;
+    let overlay = document.getElementById('cm-global-shield');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'cm-global-shield';
+      overlay.className = 'cm-global-shield';
+      overlay.innerHTML = `
+        <div class="cm-global-shield-card">
+          <span class="badge badge-red">PROTECTED WORKSPACE</span>
+          <h2 style="margin:10px 0 6px;font-size:18px;">Capture Shortcut Deterred</h2>
+          <p id="cm-global-shield-msg" style="margin:0 0 14px;font-size:13.5px;color:var(--cm-text-muted);"></p>
+          <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="cm-global-shield-resume">Resume</button>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelector('#cm-global-shield-resume')?.addEventListener('click', () => {
+        document.body.classList.remove('cm-global-veiled');
+        overlay.style.display = 'none';
+      });
+    }
+    const msgEl = overlay.querySelector('#cm-global-shield-msg');
+    if (msgEl) msgEl.textContent = reason;
+    document.body.classList.add('cm-global-veiled');
+    overlay.style.display = 'flex';
+  };
+
+  window.addEventListener('keydown', (ev) => {
+    if (!window.location.pathname.startsWith('/app')) return;
+    const isScreenshotKey = ev.key === 'PrintScreen'
+      || ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ['3', '4', '5', 's', 'S'].includes(ev.key));
+    const isPrintKey = (ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'p';
+    if (isScreenshotKey || isPrintKey) {
+      ev.preventDefault();
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText('').catch(() => {});
+      triggerGlobalVeil('Screen capture and print shortcuts are deterred across Celestial Meet pages.');
+    }
+  }, true);
+
+  window.addEventListener('beforeprint', (ev) => {
+    if (!window.location.pathname.startsWith('/app')) return;
+    ev.preventDefault();
+    triggerGlobalVeil('Printing workspace content is restricted.');
+  });
+
+  document.addEventListener('contextmenu', (ev) => {
+    if (!window.location.pathname.startsWith('/app')) return;
+    const tag = String(ev.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea') return;
+    ev.preventDefault();
+  });
+}

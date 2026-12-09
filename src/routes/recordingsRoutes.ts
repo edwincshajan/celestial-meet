@@ -34,12 +34,12 @@ export async function handleRecordingsRoutes(
         FROM recordings r
         JOIN meetings m ON m.id = r.meeting_id
         JOIN users u ON u.id = r.created_by
-        WHERE r.status != 'deleted'
-          AND (
+        WHERE r.status = 'ready'
+           OR (r.status != 'deleted' AND (
             r.created_by = ?
             OR m.host_id = ?
             OR EXISTS (SELECT 1 FROM participants p WHERE p.meeting_id = m.id AND p.user_id = ?)
-          )
+          ))
         ORDER BY r.created_at DESC
       `).all(session.user_id, session.user_id, session.user_id);
     }
@@ -149,7 +149,7 @@ export async function handleRecordingsRoutes(
       'SELECT 1 FROM participants WHERE meeting_id = ? AND user_id = ? LIMIT 1'
     ).get(String(rec.meeting_id), session.user_id);
 
-    if (session.user.role !== 'admin' && rec.created_by !== session.user_id && rec.host_id !== session.user_id && !isParticipant) {
+    if (session.user.role !== 'admin' && session.user.role !== 'learner' && rec.created_by !== session.user_id && rec.host_id !== session.user_id && !isParticipant) {
       throw new HttpError(403, 'FORBIDDEN', 'You are not authorized to access this private recording.');
     }
 

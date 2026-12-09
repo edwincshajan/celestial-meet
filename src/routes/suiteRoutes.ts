@@ -119,10 +119,10 @@ export async function handleSuiteRoutes(
     `).all(session.user_id);
 
     const contacts = db.prepare(`
-      SELECT id, name, email, role, department, avatar_color
+      SELECT id, name, email, role, department, avatar_color, avatar_url
       FROM users WHERE is_active = 1 AND id != ?
       ORDER BY name ASC
-    `).all(session.user_id) as Array<{ id: string; name: string; email: string; role: string; department: string; avatar_color: string }>;
+    `).all(session.user_id) as Array<{ id: string; name: string; email: string; role: string; department: string; avatar_color: string; avatar_url: string }>;
 
     const byId = new Map(contacts.map((u) => [u.id, u]));
     const enriched = channels.map((ch: Record<string, unknown>) => {
@@ -136,6 +136,7 @@ export async function handleSuiteRoutes(
         description: `${peer.role[0].toUpperCase() + peer.role.slice(1)} · ${peer.department}`,
         is_direct: true,
         peer_avatar_color: peer.avatar_color,
+        peer_avatar_url: peer.avatar_url || '',
       };
     });
 
@@ -205,7 +206,7 @@ export async function handleSuiteRoutes(
       throw new HttpError(403, 'FORBIDDEN', 'Not a participant in this direct chat.');
     }
     const messages = db.prepare(`
-      SELECT m.*, u.name as sender_name, u.role as sender_role, u.avatar_color
+      SELECT m.*, u.name as sender_name, u.role as sender_role, u.avatar_color, u.avatar_url
       FROM chat_messages m JOIN users u ON u.id = m.sender_id
       WHERE m.channel_id = ?
       ORDER BY m.created_at ASC LIMIT 200
@@ -253,6 +254,7 @@ export async function handleSuiteRoutes(
       sender_name: session.user.name,
       sender_role: session.user.role,
       avatar_color: session.user.avatar_color,
+      avatar_url: session.user.avatar_url || '',
       body: text,
       reply_to_id: replyToId,
       reply_preview_json: replyPreviewJson,
@@ -347,6 +349,7 @@ export async function handleSuiteRoutes(
       sender_name: session.user.name,
       sender_role: session.user.role,
       avatar_color: session.user.avatar_color,
+      avatar_url: session.user.avatar_url || '',
       body: bodyText,
       reply_to_id: replyToId,
       reply_preview_json: replyPreviewJson,

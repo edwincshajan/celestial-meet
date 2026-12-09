@@ -172,13 +172,13 @@ export async function renderMeetingsPage(container, ctx) {
           </div>
           <form id="modal-join-form" class="form-grid">
             <div class="field">
-              <label for="modal-join-input">Meeting Code or Invite Link</label>
-              <input id="modal-join-input" class="input" required placeholder="e.g. CS30-LIVE or https://.../join/..." />
-              <span class="hint">Supports room codes (CS30-LIVE) or shareable invite URLs.</span>
+              <label for="modal-join-input">Meeting ID or Invite Link</label>
+              <input id="modal-join-input" class="input" required placeholder="e.g. 842 910 3472, CS30-LIVE, or https://.../join/..." />
+              <span class="hint">Enter the 10-digit Meeting ID (with or without spaces), room code, or invite URL.</span>
             </div>
             <div class="field">
-              <label for="modal-join-passcode">Passcode (if required)</label>
-              <input id="modal-join-passcode" class="input" placeholder="Optional — required only if enabled by host" />
+              <label for="modal-join-passcode">Meeting Passcode</label>
+              <input id="modal-join-passcode" class="input" placeholder="6-digit passcode (if required by host)" />
             </div>
             <div style="display:flex;gap:10px;justify-content:flex-end;">
               <button type="button" class="btn btn-secondary" id="cancel-mtg-modal">Cancel</button>
@@ -407,11 +407,11 @@ export async function renderMeetingsPage(container, ctx) {
           </div>
 
           <div class="card" style="background:var(--cm-bg);padding:14px;">
-            <strong style="font-size:13px;display:block;margin-bottom:10px;">Security &amp; Passcode</strong>
+            <strong style="font-size:13px;display:block;margin-bottom:10px;">Security &amp; Passcode (Zoom Model)</strong>
             <div class="form-row" style="align-items:center;">
-              <label class="checkbox-row"><input type="checkbox" id="cm-use-passcode" ${isSchedule ? 'checked' : ''} /> Require Passcode</label>
+              <label class="checkbox-row"><input type="checkbox" id="cm-use-passcode" checked /> Require Passcode</label>
               <div class="field">
-                <input id="cm-passcode" class="input" value="${defaultPasscode}" placeholder="Passcode (6 digits)" maxlength="24" ${isSchedule ? '' : 'disabled'} />
+                <input id="cm-passcode" class="input" value="${defaultPasscode}" placeholder="Passcode (6 digits)" maxlength="24" />
               </div>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px;font-size:13px;">
@@ -581,13 +581,13 @@ export async function renderMeetingsPage(container, ctx) {
 
     container.innerHTML = `
       <header class="cm-home-top" style="margin-bottom:14px;">
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
           <button type="button" class="cm-icon-circle-btn cm-mob-only-btn" id="mtg-back-home" aria-label="Back to Home">
             ${renderIcon('chevronLeft', 18)}
           </button>
-          <div>
-            <h1 style="margin:0;font-size:22px;font-weight:800;letter-spacing:-0.02em;">Meetings</h1>
-            <p style="margin:2px 0 0;font-size:13px;color:var(--cm-text-muted);" id="mtg-live-clock">${esc(timeStr)} · ${esc(dateStr)} · Auto-Attendance Active</p>
+          <div style="min-width:0;">
+            <h1 style="margin:0;font-size:21px;font-weight:800;letter-spacing:-0.02em;">Meetings</h1>
+            <p style="margin:2px 0 0;font-size:12.5px;color:var(--cm-text-muted);" id="mtg-live-clock">${esc(timeStr)} · ${esc(dateStr)} · Auto-Attendance</p>
           </div>
         </div>
         <div class="cm-home-actions">
@@ -598,32 +598,28 @@ export async function renderMeetingsPage(container, ctx) {
         </div>
       </header>
 
-      <div class="cm-chip-rail cm-chip-wrap" style="margin-bottom:12px;" aria-label="Meeting quick actions">
-        ${isStaff ? `
+      ${isStaff ? `
+        <div class="cm-chip-rail cm-chip-wrap" style="margin-bottom:12px;" aria-label="Meeting quick actions">
           <button type="button" class="cm-chip active-blue" id="hub-quick-new-shortcut">New Meeting</button>
           <button type="button" class="cm-chip" id="hub-join-meeting">Join with Code</button>
           <button type="button" class="cm-chip" id="hub-schedule-meeting">Schedule Meeting</button>
           <button type="button" class="cm-chip" id="hub-share-room">Share Screen</button>
-        ` : `
-          <button type="button" class="cm-chip active-blue" id="hub-join-meeting">Join with Code</button>
-          <button type="button" class="cm-chip" id="hub-open-calendar">My Schedule</button>
-          <button type="button" class="cm-chip" id="hub-open-videos">Video Channels</button>
-        `}
-      </div>
+        </div>
+      ` : ''}
 
       <div class="cm-search-row">
         <button type="button" class="cm-filter-pill-btn ${showQuickTools ? 'active' : ''}" id="mtg-filters-toggle">
           ${renderIcon('sliders', 16)}
-          <span>Join / Filters</span>
+          <span>${isStaff ? 'Join / Filters' : 'Join with ID'}</span>
         </button>
         <div class="cm-search-pill">
           <span class="cm-search-pill-icon">${renderIcon('search', 18)}</span>
-          <input id="mtg-search-input" class="cm-pill-input" placeholder="Search classes, room codes, or hosts…" value="${esc(searchQuery)}" aria-label="Search meetings" />
+          <input id="mtg-search-input" class="cm-pill-input" placeholder="Search classes, room IDs, or hosts…" value="${esc(searchQuery)}" aria-label="Search meetings" />
           ${searchQuery ? `<button type="button" class="cm-search-clear-btn" id="mtg-search-clear" aria-label="Clear search">✕</button>` : ''}
         </div>
       </div>
 
-      <div class="cm-chip-rail cm-chip-wrap" role="tablist" aria-label="Meeting sections">
+      <div class="mtg-section-tabs" role="tablist" aria-label="Meeting sections">
         <button type="button" role="tab" aria-selected="${activeTab === 'upcoming'}" class="cm-chip ${activeTab === 'upcoming' ? 'active' : ''}" data-mtg-tab="upcoming">
           Live &amp; Upcoming (${activeMeetings.length})
         </button>
@@ -774,8 +770,6 @@ export async function renderMeetingsPage(container, ctx) {
     document.getElementById('hub-schedule-meeting')?.addEventListener('click', () => openModal('schedule'));
     document.getElementById('hub-join-meeting')?.addEventListener('click', () => openModal('join'));
     document.getElementById('hub-join-tile-primary')?.addEventListener('click', () => openModal('join'));
-    document.getElementById('hub-open-videos')?.addEventListener('click', () => { stopClock(); navigate('/app/videos'); });
-    document.getElementById('hub-open-calendar')?.addEventListener('click', () => { stopClock(); navigate('/app/calendar'); });
     document.getElementById('hub-open-recordings')?.addEventListener('click', () => { activeTab = 'recordings'; draw(); });
     document.getElementById('hub-quick-join-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();

@@ -37,14 +37,10 @@ export function timingSafeEqualStr(a: string, b: string): boolean {
 }
 
 export function generateRoomCode(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = crypto.randomBytes(8);
-  let code = '';
-  for (let i = 0; i < 8; i++) {
-    if (i === 4) code += '-';
-    code += chars[bytes[i] % chars.length];
-  }
-  return code;
+  const n1 = String(crypto.randomInt(200, 999));
+  const n2 = String(crypto.randomInt(100, 999));
+  const n3 = String(crypto.randomInt(1000, 9999));
+  return `${n1}-${n2}-${n3}`;
 }
 
 export function generateExamCode(): string {

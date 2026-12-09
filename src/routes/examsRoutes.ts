@@ -288,10 +288,53 @@ export async function handleExamsRoutes(
     return true;
   }
 
-  // Start or resume attempt (server-created with server-side expiration & duplicate prevention)
+  // Batch add questions to exam (Google-Sheet / PDF importer)
+  const batchQMatch = path.match(/^\/api\/exams\/([^/]+)\/questions\/batch$/);
+  if (batchQMatch && method === 'POST') {
+    const session = requireAuth(db, req);
+    requireRole(session, ['instructor', 'admin']);
+    const examId = decodeURIComponent(batchQMatch[1]);
+    const exam = db.prepare('SELECT * FROM exams WHERE id = ?').get(examId) as Record<string, unknown> | undefined;
+    if (!exam) throw new HttpError(404, 'EXAM_NOT_FOUND', 'Exam not found.');
+    if (exam.created_by !== session.user_id && session.user.role !== 'admin') {
+      throw new HttpError(403, 'FORBIDDEN', 'Only the exam author or administrator can add questions.');
+    }
+
+    const body = await readJsonBody(req);
+    const rawQuestions = Array.isArray(body.questions) ? body.questions : [];
+    if (rawQuestions.length === 0) {
+      throw new HttpError(400, 'EMPTY_QUESTIONS', 'Provide at least one question.');
+    }
+
+    let maxPos = (db.prepare('SELECT COALESCE(MAX(position), 0) as max_pos FROM questions WHERE exam_id = ?').get(examId) as { max_pos: number }).max_pos;
+    withTransaction(db, () => {
+      rawQuestions.forEach((rawQ, idx) => {
+        const q = rawQ as Record<string, unknown>;
+        const qType = requireEnum(q.type || 'multiple_choice', `questions[${idx}].type`, ['multiple_choice', 'multi_select', 'short_answer', 'essay'] as const);
+        const prompt = requireString(q.prompt, `questions[${idx}].prompt`, { min: 2, max: 3000 });
+        const points = requireNumber(q.points ?? 5, `questions[${idx}].points`, 0.5, 100);
+        const options = Array.isArray(q.options) ? q.options.map((o) => String(o)) : [];
+        const correctAnswer = q.correctAnswer !== undefined ? q.correctAnswer : null;
+        const rubric = optionalString(q.rubric, 'rubric', 1000);
+        maxPos += 1;
+        db.prepare(`
+          INSERT INTO questions (id, exam_id, position, type, prompt, options_json, correct_answer_json, points, rubric)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(newId('q'), examId, maxPos, qType, prompt, JSON.stringify(options), JSON.stringify(correctAnswer), points, rubric);
+      });
+    });
+
+    sendJson(res, 201, { added: rawQuestions.length });
+    return true;
+  }
+
+  // Start or resume attempt (students / learners only; server-created with server-side expiration)
   const startAttemptMatch = path.match(/^\/api\/exams\/([^/]+)\/attempts$/);
   if (startAttemptMatch && method === 'POST') {
     const session = requireAuth(db, req);
+    if (session.user.role !== 'learner') {
+      throw new HttpError(403, 'LEARNERS_ONLY', 'Only students can attend exams.');
+    }
     const examId = decodeURIComponent(startAttemptMatch[1]);
     const body = await readJsonBody(req);
     const identityNote = optionalString(body.identityNote, 'identityNote', 500);

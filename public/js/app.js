@@ -1,4 +1,4 @@
-import { apiFetch, esc, initThemeSystem, renderThemeToggleBtn, setCsrfToken, showToast } from './api.js';
+import { apiFetch, esc, initAppSecurityAndViewport, initThemeSystem, renderThemeToggleBtn, setCsrfToken, showToast } from './api.js';
 import { renderIcon, renderLogo } from './components/logo.js';
 import { getPwaStatus, initPwaRuntime, openMobileInstallModal, renderMobileAppPage } from './components/pwaInstall.js';
 import { renderAdminPage } from './pages/admin.js';
@@ -349,5 +349,6 @@ window.addEventListener('online', () => { const s = document.getElementById('off
 window.addEventListener('offline', () => { const s = document.getElementById('offline-strip'); if (s) s.style.display = 'block'; });
 
 initThemeSystem();
+initAppSecurityAndViewport();
 initPwaRuntime();
 renderRoute();

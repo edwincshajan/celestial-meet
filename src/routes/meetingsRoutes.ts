@@ -140,7 +140,7 @@ export async function handleMeetingsRoutes(
     const startImmediately = optionalBool(body.startImmediately, false);
     const scheduledStart = body.scheduledStart ? String(body.scheduledStart) : null;
     const scheduledEnd = body.scheduledEnd ? String(body.scheduledEnd) : null;
-    const requirePasscode = optionalBool(body.requirePasscode, false);
+    const requirePasscode = optionalBool(body.requirePasscode, true);
     const customPasscode = optionalString(body.passcode, 'passcode', 24);
     const passcode = customPasscode || (requirePasscode ? String(crypto.randomInt(100000, 999999)) : '');
     const hostVideoOn = optionalBool(body.hostVideoOn, true) ? 1 : 0;
@@ -360,7 +360,11 @@ export async function handleMeetingsRoutes(
     const session = requireAuth(db, req);
     const body = await readJsonBody(req);
     const idOrCode = decodeURIComponent(joinMatch[1]);
-    const meeting = db.prepare('SELECT * FROM meetings WHERE id = ? OR UPPER(room_code) = UPPER(?)').get(idOrCode, idOrCode) as Record<string, unknown> | undefined;
+    const normalizedLookup = idOrCode.replace(/[\s-]+/g, '').toUpperCase();
+    const meeting = db.prepare(`
+      SELECT * FROM meetings
+      WHERE id = ? OR UPPER(room_code) = UPPER(?) OR REPLACE(REPLACE(UPPER(room_code), ' ', ''), '-', '') = ?
+    `).get(idOrCode, idOrCode, normalizedLookup) as Record<string, unknown> | undefined;
     if (!meeting) throw new HttpError(404, 'MEETING_NOT_FOUND', 'Meeting room not found.');
     if (meeting.status === 'ended') throw new HttpError(409, 'MEETING_ENDED', 'This meeting has ended.');
 
@@ -437,11 +441,12 @@ export async function handleMeetingsRoutes(
     const ticketHeader = req.headers['x-participant-ticket'];
     const ticket = typeof ticketHeader === 'string' ? verifyParticipantTicket(config.sessionSecret, ticketHeader) : null;
 
+    const normalizedLookup = idOrCode.replace(/[\s-]+/g, '').toUpperCase();
     const meeting = db.prepare(`
       SELECT m.*, u.name as host_name
       FROM meetings m JOIN users u ON u.id = m.host_id
-      WHERE m.id = ? OR UPPER(m.room_code) = UPPER(?)
-    `).get(idOrCode, idOrCode) as Record<string, unknown> | undefined;
+      WHERE m.id = ? OR UPPER(m.room_code) = UPPER(?) OR REPLACE(REPLACE(UPPER(m.room_code), ' ', ''), '-', '') = ?
+    `).get(idOrCode, idOrCode, normalizedLookup) as Record<string, unknown> | undefined;
 
     if (!meeting) throw new HttpError(404, 'MEETING_NOT_FOUND', 'Meeting not found.');
 
@@ -451,10 +456,12 @@ export async function handleMeetingsRoutes(
     }
 
     const participants = db.prepare(`
-      SELECT id, display_name, role, status, audio_enabled, video_enabled, screen_sharing, recording_consent, joined_at
-      FROM participants
-      WHERE meeting_id = ? AND status != 'left'
-      ORDER BY joined_at ASC
+      SELECT p.id, p.display_name, p.role, p.status, p.audio_enabled, p.video_enabled, p.screen_sharing, p.recording_consent, p.joined_at,
+             u.avatar_color, u.avatar_url
+      FROM participants p
+      LEFT JOIN users u ON u.id = p.user_id
+      WHERE p.meeting_id = ? AND p.status != 'left'
+      ORDER BY p.joined_at ASC
     `).all(String(meeting.id));
 
     const isHostOrAdmin = session && (session.user_id === meeting.host_id || session.user.role === 'admin');

@@ -138,17 +138,27 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     assert.equal(createdMtg.status, 201);
     const meetingId = createdMtg.data.meeting.id;
     const rawToken = createdMtg.data.inviteToken;
+    const meetingPasscode = createdMtg.data.meeting.passcode;
     assert.ok(rawToken && rawToken.length >= 32);
+    assert.ok(meetingPasscode && /^\d{6}$/.test(meetingPasscode));
 
     // Ensure plaintext token is NOT stored in DB
     const storedRow = serverRef.db.prepare('SELECT token_hash FROM invite_tokens WHERE meeting_id = ?').get(meetingId) as { token_hash: string };
     assert.notEqual(storedRow.token_hash, rawToken);
     assert.equal(storedRow.token_hash.length, 64);
 
-    // Guest joins by invite token without login
-    const guestJoin = await reqJson('/api/meetings/join-by-invite', {
+    // Guest join without required Zoom passcode is rejected with 403 PASSCODE_REQUIRED
+    const blockedGuest = await reqJson('/api/meetings/join-by-invite', {
       method: 'POST',
       json: { token: rawToken, displayName: 'Guest Tester' },
+    });
+    assert.equal(blockedGuest.status, 403);
+    assert.equal(blockedGuest.data.error.code, 'PASSCODE_REQUIRED');
+
+    // Guest joins by invite token + passcode without login
+    const guestJoin = await reqJson('/api/meetings/join-by-invite', {
+      method: 'POST',
+      json: { token: rawToken, passcode: meetingPasscode, displayName: 'Guest Tester' },
     });
     assert.equal(guestJoin.status, 200);
     assert.equal(guestJoin.data.meetingId, meetingId);
@@ -710,5 +720,111 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     });
     assert.equal(rem.status, 200);
     assert.equal(rem.data.user.avatar_url, '');
+  });
+
+  it('allows learners to list/stream ready recordings, restricts exam attendance to learners, and supports batch sheet import', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+
+    // Learner sees & streams ready recordings uploaded by instructors
+    const recList = await reqJson('/api/recordings', { cookie: learnerCookie });
+    assert.equal(recList.status, 200);
+    assert.ok(Array.isArray(recList.data.recordings) && recList.data.recordings.length >= 1);
+    const readyRec = recList.data.recordings.find((r) => r.status === 'ready');
+    assert.ok(readyRec);
+    const learnerStream = await reqJson(`/api/recordings/${readyRec.id}/stream`, { cookie: learnerCookie });
+    assert.equal(learnerStream.status, 200);
+
+    // Create exam shell & batch import questions (Google-Sheet / PDF workflow)
+    const createEx = await reqJson('/api/exams', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        title: 'Sheet Imported Quiz',
+        durationMinutes: 20,
+        maxAttempts: 1,
+        questions: [],
+      },
+    });
+    assert.equal(createEx.status, 201);
+    const examId = createEx.data.exam.id;
+
+    const batchRes = await reqJson(`/api/exams/${examId}/questions/batch`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        questions: [
+          { type: 'multiple_choice', prompt: 'HTTP 403 means?', options: ['OK', 'Forbidden', 'Not Found', 'Timeout'], correctAnswer: 1, points: 5 },
+          { type: 'multiple_choice', prompt: 'Default port for HTTPS?', options: ['80', '22', '443', '8080'], correctAnswer: 2, points: 5 },
+        ],
+      },
+    });
+    assert.equal(batchRes.status, 201);
+    assert.equal(batchRes.data.added, 2);
+
+    // Instructor must be blocked from attending an exam (students-only enforcement)
+    const instAtt = await reqJson(`/api/exams/${examId}/attempts`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {},
+    });
+    assert.equal(instAtt.status, 403);
+    assert.equal(instAtt.data.error.code, 'LEARNERS_ONLY');
+
+    // Learner attends & gets instant published score on submit
+    const learnerAtt = await reqJson(`/api/exams/${examId}/attempts`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {},
+    });
+    assert.equal(learnerAtt.status, 201);
+    const attId = learnerAtt.data.attempt.id;
+    const qs = learnerAtt.data.questions;
+    const saveAns = await reqJson(`/api/attempts/${attId}/answers`, {
+      method: 'PUT',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {
+        answers: [
+          { questionId: qs[0].id, response: 1 },
+          { questionId: qs[1].id, response: 2 },
+        ],
+      },
+    });
+    assert.equal(saveAns.status, 200);
+
+    const subRes = await reqJson(`/api/attempts/${attId}/submit`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: {},
+    });
+    assert.equal(subRes.status, 200);
+    assert.equal(subRes.data.attempt.status, 'graded');
+    assert.equal(subRes.data.attempt.objective_score, 10);
+    assert.equal(subRes.data.attempt.total_score, 10);
+    assert.equal(subRes.data.attempt.max_score, 10);
+
+    // Instant published breakdown is immediately visible to the learner on GET /api/attempts/:id
+    const detailRes = await reqJson(`/api/attempts/${attId}`, { cookie: learnerCookie });
+    assert.equal(detailRes.status, 200);
+    assert.equal(detailRes.data.items.length, 2);
+    assert.equal(detailRes.data.items[0].isCorrect, 1);
+    assert.equal(detailRes.data.items[1].isCorrect, 1);
   });
 });

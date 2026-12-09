@@ -104,19 +104,52 @@ export async function renderExamWorkspacePage(container, ctx, attemptId) {
       const res = await apiFetch(`/api/attempts/${encodeURIComponent(attemptId)}/submit`, { method: 'POST', json: {} });
       sessionStorage.removeItem(`cm_attempt_${attemptId}`);
       const fin = res.attempt;
+      let reviewData = null;
+      try {
+        reviewData = await apiFetch(`/api/attempts/${encodeURIComponent(attemptId)}`);
+      } catch { /* ignore */ }
+      const totalPts = Number(fin.total_score ?? fin.objective_score ?? 0);
+      const maxPts = Math.max(1, Number(fin.max_score || 0));
+      const pct = Math.round((totalPts / maxPts) * 100);
       container.innerHTML = `
-        <div class="card" style="max-width:640px;margin:40px auto;text-align:center;padding:34px;">
-          <span class="badge ${autoExpired ? 'badge-red' : 'badge-blue'}">${autoExpired ? 'TIME EXPIRED — AUTO-SUBMITTED' : 'SUBMITTED SECURELY'}</span>
-          <h1 style="margin:14px 0 8px;">Exam Attempt Completed</h1>
-          <p style="color:var(--cm-text-muted);">Your answers have been validated and stored on the server.</p>
-          <div class="stats-grid" style="margin:20px 0;">
-            <div class="stat-card"><div class="stat-label">Status</div><div class="stat-value" style="font-size:20px;">${esc(fin.status.toUpperCase())}</div></div>
-            <div class="stat-card"><div class="stat-label">Objective Score</div><div class="stat-value">${fin.objective_score} / ${fin.max_score}</div></div>
+        <div class="card" style="max-width:740px;margin:28px auto;padding:28px;">
+          <div style="text-align:center;">
+            <span class="badge ${autoExpired ? 'badge-red' : 'badge-blue'}">${autoExpired ? 'TIME EXPIRED — AUTO-PUBLISHED' : 'INSTANT RESULT PUBLISHED'}</span>
+            <h1 style="margin:12px 0 6px;">${fin.status === 'graded' ? `Score: ${totalPts} / ${fin.max_score} (${pct}%)` : `Objective Score: ${fin.objective_score} / ${fin.max_score}`}</h1>
+            <p style="color:var(--cm-text-muted);margin:0;">
+              ${fin.status === 'submitted'
+                ? 'Objective answers graded immediately. Written answers are queued for instructor review.'
+                : 'Your final result is published below immediately.'}
+            </p>
           </div>
-          <p style="font-size:13px;color:var(--cm-text-muted);">
-            ${fin.status === 'submitted' ? 'Short-answer/essay questions are queued for manual instructor grading.' : 'All questions have been graded.'}
-          </p>
-          <button type="button" class="btn btn-primary" id="done-exam-btn">Return to Exams Portal</button>
+          <div class="stats-grid" style="margin:20px 0;">
+            <div class="stat-card"><div class="stat-label">Result Status</div><div class="stat-value" style="font-size:19px;">${esc(fin.status === 'graded' ? 'PUBLISHED' : fin.status.toUpperCase())}</div></div>
+            <div class="stat-card"><div class="stat-label">Auto-Graded Score</div><div class="stat-value">${fin.objective_score} / ${fin.max_score}</div></div>
+            <div class="stat-card"><div class="stat-label">Percentage</div><div class="stat-value">${pct}%</div></div>
+          </div>
+          ${reviewData?.items?.length ? `
+            <div class="list-stack" style="margin:16px 0 22px;text-align:left;">
+              ${reviewData.items.map((it) => `
+                <div class="list-row" style="align-items:flex-start;">
+                  <div style="flex:1;min-width:0;">
+                    <strong>Q${it.position}. ${esc(it.prompt)}</strong>
+                    <div style="font-size:12.5px;color:var(--cm-text-muted);margin-top:4px;">
+                      Your answer: <strong>${esc(typeof it.response === 'number' && it.options[it.response] ? it.options[it.response] : JSON.stringify(it.response))}</strong>
+                      ${it.correctAnswer !== undefined && it.correctAnswer !== null && it.type === 'multiple_choice'
+                        ? ` · Correct: <strong>${esc(it.options[it.correctAnswer] ?? String(it.correctAnswer))}</strong>`
+                        : ''}
+                    </div>
+                  </div>
+                  <span class="badge ${it.isCorrect === 1 ? 'badge-blue' : it.isCorrect === 0 ? 'badge-red' : 'badge-neutral'}">
+                    ${it.pointsAwarded !== null && it.pointsAwarded !== undefined ? `${it.pointsAwarded}/${it.points} pts` : `${it.points} pts`}
+                  </span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div style="text-align:center;">
+            <button type="button" class="btn btn-primary cm-pill-btn" id="done-exam-btn">Return to Exams Portal</button>
+          </div>
         </div>
       `;
       document.getElementById('done-exam-btn')?.addEventListener('click', () => navigate('/app/exams'));

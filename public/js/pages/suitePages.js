@@ -429,7 +429,7 @@ export async function renderChatPage(container, ctx) {
       return `
         ${dateDivider}
         <div class="tg-msg-row ${isMine ? 'mine' : 'theirs'}" data-msg-id="${esc(m.id)}">
-          ${!isMine ? `<span class="tg-msg-avatar" style="background:${esc(m.avatar_color || '#155EEF')};" title="${esc(m.sender_name)}">${esc(initials(m.sender_name))}</span>` : ''}
+          ${!isMine ? `<span class="tg-msg-avatar" style="background:${esc(m.avatar_color || '#155EEF')};overflow:hidden;" title="${esc(m.sender_name)}">${m.avatar_url ? `<img class="cm-av-img" src="${esc(m.avatar_url)}" alt="${esc(m.sender_name)}" />` : esc(initials(m.sender_name))}</span>` : ''}
           <div class="tg-bubble-wrap">
             <div class="tg-bubble ${isMine ? 'mine' : 'theirs'}">
               ${!isMine ? `<div class="tg-sender-name" style="color:${esc(m.avatar_color || '#155EEF')};">${esc(m.sender_name)} <span>· ${esc(m.sender_role)}</span></div>` : ''}
@@ -526,7 +526,7 @@ export async function renderChatPage(container, ctx) {
           : (c.description || 'Tap to message');
         return `
           <button type="button" class="tg-chat-item ${c.id === activeId ? 'active' : ''}" data-ch="${esc(c.id)}">
-            <span class="tg-avatar" style="background:${c.id === activeId ? 'rgba(255,255,255,0.22)' : esc(avBg)};">${isDm ? esc(initials(c.name)) : '#'}</span>
+            <span class="tg-avatar" style="background:${c.id === activeId ? 'rgba(255,255,255,0.22)' : esc(avBg)};overflow:hidden;">${isDm && c.peer_avatar_url ? `<img class="cm-av-img" src="${esc(c.peer_avatar_url)}" alt="${esc(c.name)}" />` : (isDm ? esc(initials(c.name)) : '#')}</span>
             <span class="tg-chat-item-body">
               <span class="tg-chat-item-top">
                 <strong class="tg-chat-item-name">${esc(c.name)}</strong>
@@ -585,7 +585,7 @@ export async function renderChatPage(container, ctx) {
                   .filter((ct) => !contactFilter.trim() || `${ct.name} ${ct.email} ${ct.role}`.toLowerCase().includes(contactFilter.trim().toLowerCase()))
                   .map((ct) => `
                   <button type="button" class="tg-contact-row" data-dm-user="${esc(ct.id)}">
-                    <span class="tg-avatar sm" style="background:${esc(ct.avatar_color || '#155EEF')};">${esc(initials(ct.name))}</span>
+                    <span class="tg-avatar sm" style="background:${esc(ct.avatar_color || '#155EEF')};overflow:hidden;">${ct.avatar_url ? `<img class="cm-av-img" src="${esc(ct.avatar_url)}" alt="${esc(ct.name)}" />` : esc(initials(ct.name))}</span>
                     <span style="min-width:0;text-align:left;">
                       <strong style="display:block;font-size:12.5px;color:var(--cm-text);">${esc(ct.name)}</strong>
                       <span style="font-size:11px;color:var(--cm-text-muted);">${esc(ct.role)} · ${esc(ct.email)}</span>
@@ -621,8 +621,8 @@ export async function renderChatPage(container, ctx) {
           <header class="tg-chat-header">
             <div class="tg-head-left">
               <button type="button" class="tg-light-btn tg-back-btn" id="tg-mobile-back" aria-label="Back to chats">←</button>
-              <span class="tg-avatar" style="background:${activeIsDm ? esc(active?.peer_avatar_color || '#155EEF') : '#155EEF'};">
-                ${activeIsDm ? esc(initials(active?.name)) : '#'}
+              <span class="tg-avatar" style="background:${activeIsDm ? esc(active?.peer_avatar_color || '#155EEF') : '#155EEF'};overflow:hidden;">
+                ${activeIsDm && active?.peer_avatar_url ? `<img class="cm-av-img" src="${esc(active.peer_avatar_url)}" alt="${esc(active?.name)}" />` : (activeIsDm ? esc(initials(active?.name)) : '#')}
               </span>
               <div class="tg-head-meta">
                 <strong class="tg-header-title">${esc(active?.name || 'Select a chat')}</strong>
@@ -734,7 +734,7 @@ export async function renderChatPage(container, ctx) {
               <div class="list-stack" style="gap:6px;">
                 ${contacts.map((ct) => `
                   <button type="button" class="tg-info-contact" data-dm-user="${esc(ct.id)}">
-                    <span class="tg-avatar sm" style="background:${esc(ct.avatar_color || '#155EEF')};">${esc(initials(ct.name))}</span>
+                    <span class="tg-avatar sm" style="background:${esc(ct.avatar_color || '#155EEF')};overflow:hidden;">${ct.avatar_url ? `<img class="cm-av-img" src="${esc(ct.avatar_url)}" alt="${esc(ct.name)}" />` : esc(initials(ct.name))}</span>
                     <span style="min-width:0;text-align:left;">
                       <strong style="display:block;font-size:12.5px;color:var(--cm-text);">${esc(ct.name)}</strong>
                       <span style="font-size:11px;color:var(--cm-text-muted);">${esc(ct.role)}</span>

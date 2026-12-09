@@ -1123,10 +1123,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         localTile.appendChild(vid);
         vid.play().catch(() => {});
       } else {
+        const avUrl = ctx.user?.avatar_url;
         localTile.innerHTML = `
           <div style="text-align:center;position:relative;z-index:1;">
-            <div class="zoom-tile-avatar" style="background:var(--cm-blue);">${esc(initials(ticketObj.displayName))}</div>
-            <div style="margin-top:8px;font-size:12px;color:#9CA4B5;">${screenSharing ? 'Presenting Screen' : 'Camera off'}</div>
+            <div class="zoom-tile-avatar" style="background:var(--cm-blue);overflow:hidden;">${avUrl ? `<img class="cm-av-img" src="${esc(avUrl)}" alt="${esc(ticketObj.displayName)}" />` : esc(initials(ticketObj.displayName))}</div>
+            <div style="margin-top:8px;font-size:12px;color:#CBD5E1;">${screenSharing ? 'Presenting Screen' : 'Camera off'}</div>
           </div>
         `;
       }
@@ -1166,8 +1167,8 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               : (peers.has(p.id) ? 'Connecting media…' : 'Joined');
         tile.innerHTML = `
           <div style="text-align:center;">
-            <div class="zoom-tile-avatar" style="background:${avBg};">${esc(initials(p.display_name))}</div>
-            <div style="margin-top:8px;font-size:12px;color:#9CA4B5;">${statusTxt}</div>
+            <div class="zoom-tile-avatar" style="background:${avBg};overflow:hidden;">${p.avatar_url ? `<img class="cm-av-img" src="${esc(p.avatar_url)}" alt="${esc(p.display_name)}" />` : esc(initials(p.display_name))}</div>
+            <div style="margin-top:8px;font-size:12px;color:#CBD5E1;">${statusTxt}</div>
           </div>
         `;
       }
@@ -1491,59 +1492,62 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     if (screenStream) return screenStream;
     if (localStream && videoEnabled && localStream.getVideoTracks().length) return localStream;
 
-    // Live composited room canvas when camera/screen isn't shared
+    // High-clarity 720p composited room canvas when camera/screen isn't shared
     const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 360;
+    canvas.width = 1280;
+    canvas.height = 720;
     const c2d = canvas.getContext('2d');
     const renderFrame = () => {
-      c2d.fillStyle = '#0B0B0F';
-      c2d.fillRect(0, 0, 640, 360);
-      c2d.fillStyle = '#141620';
-      c2d.fillRect(20, 20, 600, 320);
-      c2d.strokeStyle = '#262A3A';
-      c2d.lineWidth = 2;
-      c2d.strokeRect(20, 20, 600, 320);
+      c2d.fillStyle = '#090C14';
+      c2d.fillRect(0, 0, 1280, 720);
+      c2d.fillStyle = '#111622';
+      c2d.fillRect(36, 36, 1208, 648);
+      c2d.strokeStyle = '#273248';
+      c2d.lineWidth = 3;
+      c2d.strokeRect(36, 36, 1208, 648);
 
       // Header bar
-      c2d.fillStyle = '#DC2626';
+      c2d.fillStyle = '#EF4444';
       c2d.beginPath();
-      c2d.arc(46, 52, 6, 0, Math.PI * 2);
+      c2d.arc(82, 88, 10, 0, Math.PI * 2);
       c2d.fill();
-      c2d.fillStyle = '#FFFFFF';
-      c2d.font = 'bold 16px sans-serif';
-      c2d.fillText(`${meeting.title} · ${meeting.room_code}`, 62, 57);
-      c2d.fillStyle = '#9CA4B5';
-      c2d.font = '13px sans-serif';
-      c2d.fillText(`${formatRecDuration()} · ${participants.filter((p) => p.status !== 'removed').length} participants`, 62, 80);
+      c2d.fillStyle = '#F8FAFC';
+      c2d.font = 'bold 28px sans-serif';
+      c2d.fillText(`${meeting.title} · ${meeting.room_code}`, 108, 97);
+      c2d.fillStyle = '#CBD5E1';
+      c2d.font = '20px sans-serif';
+      c2d.fillText(`${formatRecDuration()} · ${participants.filter((p) => p.status !== 'removed').length} participants`, 108, 134);
 
-      // Avatar tiles snapshot
+      // High-clarity avatar tiles snapshot
       const activeList = participants.filter((p) => p.status !== 'removed').slice(0, 4);
       activeList.forEach((p, idx) => {
-        const x = 48 + idx * 140;
-        const y = 132;
-        c2d.fillStyle = '#1B1E2B';
-        c2d.fillRect(x, y, 124, 140);
-        c2d.fillStyle = p.id === ticketObj.participantId ? '#155EEF' : '#334155';
+        const x = 84 + idx * 284;
+        const y = 216;
+        c2d.fillStyle = '#161D2C';
+        c2d.fillRect(x, y, 256, 300);
+        c2d.strokeStyle = '#273248';
+        c2d.lineWidth = 2;
+        c2d.strokeRect(x, y, 256, 300);
+        c2d.fillStyle = p.id === ticketObj.participantId ? '#2563EB' : '#1E293B';
         c2d.beginPath();
-        c2d.arc(x + 62, y + 54, 24, 0, Math.PI * 2);
+        c2d.arc(x + 128, y + 116, 48, 0, Math.PI * 2);
         c2d.fill();
         c2d.fillStyle = '#FFFFFF';
-        c2d.font = 'bold 15px sans-serif';
+        c2d.font = 'bold 30px sans-serif';
         const init = String(p.display_name || 'U').split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
         c2d.textAlign = 'center';
-        c2d.fillText(init, x + 62, y + 60);
-        c2d.font = '12px sans-serif';
-        c2d.fillStyle = '#E5E9F0';
-        c2d.fillText(String(p.display_name || '').slice(0, 14), x + 62, y + 114);
+        c2d.fillText(init, x + 128, y + 127);
+        c2d.font = '22px sans-serif';
+        c2d.fillStyle = '#F1F5F9';
+        c2d.fillText(String(p.display_name || '').slice(0, 16), x + 128, y + 236);
         c2d.textAlign = 'left';
       });
     };
     renderFrame();
     if (recordingCompositeTimer) clearInterval(recordingCompositeTimer);
-    recordingCompositeTimer = setInterval(renderFrame, 250);
+    recordingCompositeTimer = setInterval(renderFrame, 100);
 
-    const stream = canvas.captureStream(5);
+    const stream = canvas.captureStream(15);
     if (localStream) {
       localStream.getAudioTracks().forEach((t) => {
         try { stream.addTrack(t); } catch { /* ignore */ }
@@ -1569,7 +1573,17 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     try {
       const captureStream = createRoomRecordingStream();
       recordedChunks = [];
-      mediaRecorder = new MediaRecorder(captureStream);
+      const preferredTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+      const chosenMime = preferredTypes.find((t) => typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(t));
+      try {
+        mediaRecorder = new MediaRecorder(captureStream, {
+          ...(chosenMime ? { mimeType: chosenMime } : {}),
+          videoBitsPerSecond: 2_500_000,
+          audioBitsPerSecond: 128_000,
+        });
+      } catch {
+        mediaRecorder = new MediaRecorder(captureStream);
+      }
       mediaRecorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
       };
