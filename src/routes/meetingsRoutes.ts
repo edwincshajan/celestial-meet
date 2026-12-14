@@ -903,7 +903,7 @@ export async function handleMeetingsRoutes(
         meetingId,
         roomCode,
         title,
-        `Instant Zoom ${callMode} call started by ${session.user.name}`,
+        `Instant ${callMode} call started by ${session.user.name}`,
         session.user_id,
         passcode,
         hostVideoOn,

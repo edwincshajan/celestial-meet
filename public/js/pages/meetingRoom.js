@@ -1992,7 +1992,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       <div class="zoom-shell ${zoomSettings.showTileNames ? '' : 'hide-tile-names'} ${zoomSettings.reduceMotion ? 'zoom-reduced-motion' : ''}">
         <header class="zoom-topbar">
           <div class="zoom-topbar-left" style="position:relative;">
-            <button type="button" class="btn btn-ghost btn-sm" id="zoom-shield-btn" title="Zoom Meeting Info &amp; Security" style="padding:3px 6px;display:inline-flex;align-items:center;" aria-label="Meeting Info">${ZOOM_ICONS.shield}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="zoom-shield-btn" title="Meeting Info &amp; Security" style="padding:3px 6px;display:inline-flex;align-items:center;" aria-label="Meeting Info">${ZOOM_ICONS.shield}</button>
             <span class="badge ${meeting.status === 'live' ? 'badge-red' : 'badge-blue'}">
               ${meeting.status === 'live' ? '<span class="pulse-dot"></span> LIVE' : esc(meeting.status.toUpperCase())}
             </span>
@@ -2169,10 +2169,10 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                     ` : ''}
 
                     ${renderWbPanel ? `
-                      <div class="zoom-wb-workspace ${wbFullscreen ? 'wb-fullscreen' : ''}" id="zoom-wb-workspace" aria-label="Zoom Whiteboard Workspace">
+                      <div class="zoom-wb-workspace ${wbFullscreen ? 'wb-fullscreen' : ''}" id="zoom-wb-workspace" aria-label="Whiteboard Workspace">
                         <div class="zoom-wb-header">
                           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span class="badge badge-blue">Zoom Whiteboard</span>
+                            <span class="badge badge-blue">Live Whiteboard</span>
                             <strong style="font-size:13.5px;color:#fff;">${esc(meeting.room_code)}</strong>
                             ${!canEditWhiteboard() ? `<span class="badge badge-neutral" style="background:#232634;color:#CFD5E2;">View Only</span>` : `<span style="font-size:11.5px;color:#9CA4B5;">Live sync &amp; auto-saved</span>`}
                           </div>
@@ -2282,7 +2282,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                 <div class="zoom-drawer-body">
                   ${isPrivileged() ? `
                     <div style="background:#171923;border:1px solid #262A3A;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
-                      <strong style="display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:8px;">Zoom Host Controls</strong>
+                      <strong style="display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:8px;">Host Controls</strong>
                       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
                         <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;font-size:11px;padding:4px 8px;" data-p-bulk="mute_all">Mute All</button>
                         <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;font-size:11px;padding:4px 8px;" data-p-bulk="ask_unmute">Ask All Unmute</button>
@@ -2441,7 +2441,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
           <div class="zoom-dock-center">
             ${isPrivileged() ? `
-              <button type="button" class="zoom-dock-btn ${dockMenu === 'security' ? 'active-blue' : ''}" id="toggle-security-btn" title="Zoom Security Controls">
+              <button type="button" class="zoom-dock-btn ${dockMenu === 'security' ? 'active-blue' : ''}" id="toggle-security-btn" title="Security Controls">
                 ${ZOOM_ICONS.security}
                 <span>Security</span>
               </button>
@@ -2503,7 +2503,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         </footer>
         ${dockMenu === 'security' && isPrivileged() ? `
           <div class="zoom-dock-menu" style="left:50%;transform:translateX(-50%);width:290px;" id="zoom-security-popover" role="menu" aria-label="Meeting security settings">
-            <strong style="display:block;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:10px;">Zoom Security Controls</strong>
+            <strong style="display:block;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:10px;">Security Controls</strong>
             <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:#E5E9F0;margin-bottom:10px;">
               <label class="checkbox-row"><input type="checkbox" id="dock-sec-lock" ${roomPerms.isLocked ? 'checked' : ''} /> Lock Meeting</label>
               <label class="checkbox-row"><input type="checkbox" id="dock-sec-waiting" ${roomPerms.waitingRoomEnabled ? 'checked' : ''} /> Enable Waiting Room</label>

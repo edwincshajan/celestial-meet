@@ -42,7 +42,7 @@ export async function renderMeetingsPage(container, ctx) {
   function buildZoomInvitationText(m, inviteUrl) {
     const when = m.scheduled_start ? formatDateTime(m.scheduled_start) : 'Instant / Live Session';
     const lines = [
-      `${m.host_name || user.name} is inviting you to a scheduled Celestial Meet (Zoom) meeting.`,
+      `${m.host_name || user.name} is inviting you to a scheduled Celestial Meet session.`,
       '',
       `Topic: ${m.title}`,
       `Time: ${when}`,
@@ -223,7 +223,7 @@ export async function renderMeetingsPage(container, ctx) {
         <div class="modal-card" style="max-width:580px;" role="dialog" aria-modal="true" aria-labelledby="mtg-inv-title">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <div>
-              <span class="badge badge-blue">Zoom-Style Meeting Invite</span>
+              <span class="badge badge-blue">Meeting Invitation</span>
               <h2 id="mtg-inv-title" style="margin:6px 0 0;font-size:20px;">Copy Invitation &amp; Ring Participants</h2>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="close-mtg-modal" aria-label="Close">✕</button>
@@ -239,7 +239,7 @@ export async function renderMeetingsPage(container, ctx) {
             </div>
           </div>
           <div class="card" style="padding:12px;border:1px solid var(--cm-border);background:var(--cm-bg-soft, var(--cm-bg));">
-            <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">Call / Ring Someone Directly (Zoom Ringtone)</div>
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">Call / Ring Someone Directly</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
               <select id="inv-ring-user" class="input" style="flex:1;min-width:180px;">
                 <option value="">Loading directory…</option>
@@ -265,7 +265,7 @@ export async function renderMeetingsPage(container, ctx) {
       if (!storedTok && isStaff && meeting.status !== 'ended') {
         apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/invites`, {
           method: 'POST',
-          json: { label: 'Zoom Invite Link', expiresInHours: 72, allowGuests: Boolean(meeting.allow_guests) },
+          json: { label: 'Meeting Invite Link', expiresInHours: 72, allowGuests: Boolean(meeting.allow_guests) },
         }).then((invRes) => {
           if (invRes?.token && backdrop.isConnected) updateInviteDisplay(invRes.token);
         }).catch(() => {});
@@ -325,7 +325,7 @@ export async function renderMeetingsPage(container, ctx) {
         <div class="modal-card" style="max-width:620px;" role="dialog" aria-modal="true" aria-labelledby="mtg-edit-title">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <div>
-              <span class="badge badge-blue">Zoom Room Settings · ${esc(m.room_code)}</span>
+              <span class="badge badge-blue">Room Settings · ${esc(m.room_code)}</span>
               <h2 id="mtg-edit-title" style="margin:6px 0 0;font-size:20px;">${esc(m.title)}</h2>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="close-mtg-modal" aria-label="Close">✕</button>
@@ -468,7 +468,7 @@ export async function renderMeetingsPage(container, ctx) {
           </div>
 
           <div class="card" style="background:var(--cm-bg);padding:14px;">
-            <strong style="font-size:13px;display:block;margin-bottom:10px;">Security &amp; Passcode (Zoom Model)</strong>
+            <strong style="font-size:13px;display:block;margin-bottom:10px;">Security &amp; Passcode</strong>
             <div class="form-row" style="align-items:center;">
               <label class="checkbox-row"><input type="checkbox" id="cm-use-passcode" checked /> Require Passcode</label>
               <div class="field">

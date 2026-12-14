@@ -60,7 +60,7 @@ function showIncomingCallModal(msg) {
       <div style="text-align:center;margin-top:12px;">
         <span class="badge ${isAudioOnly ? 'badge-blue' : 'badge-red'}">${isAudioOnly ? 'INCOMING AUDIO CALL' : 'INCOMING VIDEO CALL'}</span>
         <h2 style="margin:10px 0 4px;font-size:20px;">${esc(msg.callerName || 'Celestial Meet Host')}</h2>
-        <div style="font-size:13px;color:var(--cm-text-muted);">${esc(msg.title || 'Instant Zoom Meeting')}</div>
+        <div style="font-size:13px;color:var(--cm-text-muted);">${esc(msg.title || 'Instant Meeting Call')}</div>
         <div style="margin-top:10px;display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--cm-text-soft);">
           <span class="badge badge-slate">ID: ${esc(formatZoomId(msg.roomCode))}</span>
           ${msg.passcode ? `<span class="badge badge-slate">Passcode: ${esc(msg.passcode)}</span>` : ''}
