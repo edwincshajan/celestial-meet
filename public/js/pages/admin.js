@@ -144,8 +144,8 @@ export async function renderAdminPage(container, ctx) {
           <label class="checkbox-row"><input type="checkbox" id="pol-signup" ${policy.allowPublicSignup !== false ? 'checked' : ''} /> Allow Public Self-Registration (Learner / Instructor)</label>
           <label class="checkbox-row"><input type="checkbox" id="pol-consent" ${policy.requireRecordingConsent !== false ? 'checked' : ''} /> Require Recording Notice &amp; Consent</label>
           <label class="checkbox-row"><input type="checkbox" id="pol-deterrent" ${policy.examDefaultDeterrentNotice !== false ? 'checked' : ''} /> Show Honest Exam Browser-Deterrent Disclosure</label>
-          <label class="checkbox-row"><input type="checkbox" id="pol-admin-toggle" ${policy.showAdminLoginToggle !== false ? 'checked' : ''} /> Show Admin Login Toggle Switch on Sign-In Header</label>
-          <label class="checkbox-row"><input type="checkbox" id="pol-admin-easy-roles" ${policy.showAdminEasyRoles !== false ? 'checked' : ''} /> Enable 3 Easy Role Logins inside Admin Login Page (<code>/admin-login</code>)</label>
+          <label class="checkbox-row"><input type="checkbox" id="pol-admin-toggle" ${policy.showAdminLoginToggle !== false ? 'checked' : ''} /> <span>Show Admin Login Toggle Switch on Sign-In Header</span></label>
+          <label class="checkbox-row"><input type="checkbox" id="pol-admin-easy-roles" ${policy.showAdminEasyRoles !== false ? 'checked' : ''} /> <span>Enable Saved-Email Autofill Popup inside Admin Login Page (<code>/admin-login</code>)</span></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="submit" class="btn btn-primary btn-sm">Save Platform Settings</button>
             <button type="button" class="btn btn-secondary btn-sm" id="adm-open-login-page">Open Admin Login Page ↗</button>

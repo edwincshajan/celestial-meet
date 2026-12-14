@@ -1,5 +1,36 @@
 import { apiFetch, esc, renderThemeToggleBtn, setCsrfToken, showToast } from '../api.js';
-import { renderIcon, renderLogo } from '../components/logo.js';
+import { renderLogo } from '../components/logo.js';
+
+const SAVED_ADMIN_EMAILS_KEY = 'cm_saved_admin_emails';
+
+function loadSavedAdminEmails() {
+  try {
+    const raw = localStorage.getItem(SAVED_ADMIN_EMAILS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr.filter((x) => x && typeof x.email === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAdminEmailEntry(email, name = '') {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) return;
+  const list = loadSavedAdminEmails().filter((x) => x.email !== cleanEmail);
+  list.unshift({ email: cleanEmail, name: String(name || '').trim(), lastUsedAt: Date.now() });
+  try {
+    localStorage.setItem(SAVED_ADMIN_EMAILS_KEY, JSON.stringify(list.slice(0, 8)));
+  } catch { /* ignore storage quota */ }
+}
+
+function removeSavedAdminEmailEntry(email) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const next = loadSavedAdminEmails().filter((x) => x.email !== cleanEmail);
+  try {
+    localStorage.setItem(SAVED_ADMIN_EMAILS_KEY, JSON.stringify(next));
+  } catch { /* ignore */ }
+}
 
 export async function renderAuthPage(root, ctx, mode = 'signin') {
   const { navigate, setUser, query } = ctx;
@@ -120,7 +151,8 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     const isAdminMode = activeMode === 'admin';
     const isSignIn = activeMode === 'signin' || isAdminMode;
     const showAdminSwitch = providers.adminLoginConfig?.showLoginToggle !== false;
-    const showAdminShowcase = isAdminMode && (providers.adminLoginConfig?.showEasyRoleLogins !== false) && adminQuickExpanded;
+    const savedEmailsAllowed = providers.adminLoginConfig?.showEasyRoleLogins !== false;
+    const showSavedPopup = isAdminMode && savedEmailsAllowed && adminQuickExpanded;
     root.innerHTML = `
       <header class="landing-header auth-top-header">
         <div class="landing-header-inner">
@@ -151,7 +183,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
             </div>
           </div>
         ` : ''}
-        <div class="auth-split-grid ${showAdminShowcase ? '' : 'auth-single'}">
+        <div class="auth-split-grid auth-single">
           <section class="cm-auth-card" style="display:flex;flex-direction:column;justify-content:space-between;">
             <div>
               <div class="cm-mob-only-btn" style="justify-content:space-between;align-items:center;width:100%;margin-bottom:8px;gap:8px;">
@@ -167,9 +199,9 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;border-radius:14px;background:var(--cm-bg);border:1px solid var(--cm-border);">
                   <span style="font-size:12.5px;font-weight:700;color:var(--cm-text);">Admin Easy Login</span>
                   <div style="display:flex;align-items:center;gap:8px;">
-                    ${providers.adminLoginConfig?.showEasyRoleLogins !== false ? `
-                      <button type="button" class="cm-mini-toggle ${adminQuickExpanded ? 'is-on' : ''}" id="admin-easy-panel-toggle" role="switch" aria-checked="${adminQuickExpanded ? 'true' : 'false'}" title="Show or hide 3 Quick Login options">
-                        <span class="cm-mini-toggle-lbl">3 Quick Logins</span>
+                    ${savedEmailsAllowed ? `
+                      <button type="button" class="cm-mini-toggle ${adminQuickExpanded ? 'is-on' : ''}" id="admin-easy-panel-toggle" role="switch" aria-checked="${adminQuickExpanded ? 'true' : 'false'}" title="Auto-suggest saved admin emails while typing">
+                        <span class="cm-mini-toggle-lbl">Saved Emails</span>
                         <span class="cm-switch-track"><span class="cm-switch-thumb"></span></span>
                       </button>
                     ` : ''}
@@ -188,7 +220,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                 <h1>${isAdminMode ? 'Admin Console Sign In' : isSignIn ? 'Welcome back' : 'Create your account'}</h1>
                 <p>
                   ${isAdminMode
-                    ? 'Sign in with administrator credentials or use the 3 quick-access role cards.'
+                    ? (showSavedPopup ? 'Type or tap Email Address to pop up your saved admin email; browser password autofill completes saved credentials.' : 'Sign in with your administrator email and password.')
                     : isSignIn
                       ? 'Enter your credentials to enter Celestial Meet'
                       : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin-top">Sign In</button>`}
@@ -197,7 +229,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
 
               <div id="auth-error" class="card-soft-red" style="display:${oauthError ? 'block' : 'none'};margin-bottom:14px;font-size:13.5px;color:var(--cm-red);font-weight:600;border-radius:16px;" role="alert">${esc(oauthError)}</div>
 
-              <form id="auth-form" class="form-grid" style="gap:14px;">
+              <form id="auth-form" class="form-grid" style="gap:14px;" autocomplete="${isAdminMode && !showSavedPopup ? 'off' : 'on'}">
                 ${!isSignIn ? `
                   <div class="field">
                     <label for="auth-name" style="padding-left:6px;">Full Name</label>
@@ -217,14 +249,15 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                     </div>
                   </div>
                 ` : ''}
-                <div class="field">
+                <div class="field" style="position:relative;">
                   <label for="auth-email" style="padding-left:6px;">Email Address</label>
-                  <input id="auth-email" class="cm-pill-input" type="email" required autocomplete="email" placeholder="you@celestialmeet.edu" />
+                  <input id="auth-email" name="username" class="cm-pill-input" type="email" required autocomplete="${isAdminMode ? (showSavedPopup ? 'username' : 'off') : 'email'}" placeholder="you@celestialmeet.edu" />
+                  <div id="admin-email-suggest-menu" class="mail-autocomplete-menu" role="listbox" hidden style="top:100%;left:0;right:0;margin-top:4px;z-index:40;"></div>
                 </div>
                 <div class="field">
                   <label for="auth-password" style="padding-left:6px;">Password</label>
                   <div class="auth-pw-wrap">
-                    <input id="auth-password" class="cm-pill-input" style="padding-right:64px;" type="password" required autocomplete="${isSignIn ? 'current-password' : 'new-password'}" minlength="${!isSignIn ? 8 : 1}" placeholder="${!isSignIn ? 'Minimum 8 characters' : '••••••••'}" />
+                    <input id="auth-password" name="password" class="cm-pill-input" style="padding-right:64px;" type="password" required autocomplete="${isAdminMode && !showSavedPopup ? 'off' : (isSignIn ? 'current-password' : 'new-password')}" minlength="${!isSignIn ? 8 : 1}" placeholder="${!isSignIn ? 'Minimum 8 characters' : '••••••••'}" />
                     <button type="button" class="auth-pw-toggle" id="auth-pw-toggle" style="right:12px;" aria-label="Show password">Show</button>
                   </div>
                 </div>
@@ -264,81 +297,6 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
               ${!isSignIn ? `<p class="cm-auth-terms">By creating an account you agree to our Academic Terms of Use &amp; Privacy Policy.</p>` : ''}
             </div>
           </section>
-
-          ${showAdminShowcase ? `
-            <aside class="auth-showcase-card" style="border-radius:22px;" aria-label="Admin panel hub and quick login options">
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span class="badge badge-red">ADMIN PANEL · INSTANT ACCESS</span>
-                  <span style="font-size:11.5px;color:var(--cm-blue);font-weight:700;">Admin Easy Login</span>
-                </div>
-                <h2 style="margin:14px 0 6px;font-size:21px;color:var(--cm-text);letter-spacing:-0.015em;">
-                  One calm hub for live classes, chat, exams &amp; notes
-                </h2>
-                <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;line-height:1.55;">
-                  Quick 1-click access across all 3 platform roles directly inside Admin Login.
-                </p>
-
-                <div class="auth-feature-grid">
-                  <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('meetings', 15)}</span> HD Video Rooms</div>
-                  <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('chat', 15)}</span> Live Team Chat</div>
-                  <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-red);">${renderIcon('exams', 15)}</span> Online Exams</div>
-                  <div class="auth-feature-chip" style="border-radius:12px;"><span style="color:var(--cm-blue);">${renderIcon('calendar', 15)}</span> Smart Calendar</div>
-                </div>
-              </div>
-
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                  <strong style="font-size:12.5px;text-transform:uppercase;letter-spacing:0.06em;color:var(--cm-text-muted);">3 Quick-Access Role Logins</strong>
-                  <span style="font-size:11.5px;color:var(--cm-blue);font-weight:600;">Admin Only</span>
-                </div>
-                <div class="list-stack" style="gap:9px;">
-                  <button type="button" class="auth-demo-row" data-demo-email="learner@celestialmeet.edu" data-demo-pass="LearnerPass!2026" data-demo-dest="/app">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                      <span class="auth-demo-avatar" style="background:var(--cm-blue);">MP</span>
-                      <div style="min-width:0;">
-                        <strong style="display:block;font-size:14px;">Maya Patel · Learner</strong>
-                        <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">learner@celestialmeet.edu</span>
-                      </div>
-                    </div>
-                    <span class="badge badge-blue">Sign In →</span>
-                  </button>
-
-                  <button type="button" class="auth-demo-row" data-demo-email="instructor@celestialmeet.edu" data-demo-pass="InstructorPass!2026" data-demo-dest="/app">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                      <span class="auth-demo-avatar" style="background:#0F4CD4;">MC</span>
-                      <div style="min-width:0;">
-                        <strong style="display:block;font-size:14px;">Dr. Marcus Chen · Instructor</strong>
-                        <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">instructor@celestialmeet.edu</span>
-                      </div>
-                    </div>
-                    <span class="badge badge-blue">Sign In →</span>
-                  </button>
-
-                  <button type="button" class="auth-demo-row" data-demo-email="admin@celestialmeet.edu" data-demo-pass="AdminPass!2026" data-demo-dest="/app/admin">
-                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                      <span class="auth-demo-avatar" style="background:#1E40AF;">EV</span>
-                      <div style="min-width:0;">
-                        <strong style="display:block;font-size:14px;">Elena Vance · Administrator</strong>
-                        <span style="font-size:12px;color:var(--cm-text-muted);display:block;overflow:hidden;text-overflow:ellipsis;">admin@celestialmeet.edu</span>
-                      </div>
-                    </div>
-                    <span class="badge badge-red">Admin Panel →</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="auth-guest-box">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <div>
-                    <strong style="font-size:13.5px;display:block;color:var(--cm-text);">Joining as a Meeting Guest?</strong>
-                    <span style="font-size:12px;color:var(--cm-text-muted);">Test guest invite access without signing in.</span>
-                  </div>
-                  <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="demo-guest-join-btn">Open Guest Invite →</button>
-                </div>
-              </div>
-            </aside>
-          ` : ''}
         </div>
       </main>
       </div>
@@ -382,7 +340,77 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
       adminQuickExpanded = !adminQuickExpanded;
       draw();
     });
-    document.getElementById('demo-guest-join-btn')?.addEventListener('click', () => navigate('/join/demo-invite-cs301'));
+
+    const emailInp = document.getElementById('auth-email');
+    const pwInp = document.getElementById('auth-password');
+    const suggestMenu = document.getElementById('admin-email-suggest-menu');
+
+    const tryBrowserCredentialAutofill = async () => {
+      if (!showSavedPopup || !navigator.credentials?.get || !window.PasswordCredential) return;
+      try {
+        const cred = await navigator.credentials.get({ password: true, mediation: 'optional' });
+        if (cred && cred.type === 'password') {
+          if (emailInp && cred.id) emailInp.value = cred.id;
+          if (pwInp && cred.password) pwInp.value = cred.password;
+        }
+      } catch { /* ignore unsupported mediation */ }
+    };
+
+    const renderEmailSuggestions = () => {
+      if (!suggestMenu || !emailInp || !showSavedPopup) return;
+      const q = emailInp.value.trim().toLowerCase();
+      const saved = loadSavedAdminEmails().filter((item) => !q || item.email.includes(q) || (item.name || '').toLowerCase().includes(q));
+      if (saved.length === 0) {
+        suggestMenu.innerHTML = `
+          <div style="padding:10px 12px;font-size:12px;color:var(--cm-text-muted);">
+            No saved admin emails on this device yet. Sign in once as Admin to save email &amp; enable browser password autofill.
+          </div>
+        `;
+      } else {
+        suggestMenu.innerHTML = saved.map((item) => `
+          <div class="mail-autocomplete-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <button type="button" data-pick-admin-email="${esc(item.email)}" style="flex:1;min-width:0;text-align:left;background:none;border:none;color:inherit;cursor:pointer;padding:2px 0;">
+              <strong style="display:block;font-size:13px;">${esc(item.email)}</strong>
+              ${item.name ? `<span style="font-size:11.5px;color:var(--cm-text-muted);">${esc(item.name)} · Saved Admin Email</span>` : ''}
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" data-forget-admin-email="${esc(item.email)}" title="Remove saved email" style="padding:2px 6px;">✕</button>
+          </div>
+        `).join('');
+      }
+      suggestMenu.hidden = false;
+
+      suggestMenu.querySelectorAll('[data-pick-admin-email]').forEach((btn) => {
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const chosen = btn.getAttribute('data-pick-admin-email') || '';
+          emailInp.value = chosen;
+          suggestMenu.hidden = true;
+          tryBrowserCredentialAutofill().finally(() => {
+            if (pwInp && !pwInp.value) pwInp.focus();
+          });
+        });
+      });
+
+      suggestMenu.querySelectorAll('[data-forget-admin-email]').forEach((btn) => {
+        btn.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          removeSavedAdminEmailEntry(btn.getAttribute('data-forget-admin-email') || '');
+          renderEmailSuggestions();
+        });
+      });
+    };
+
+    if (showSavedPopup && emailInp) {
+      emailInp.addEventListener('focus', () => {
+        renderEmailSuggestions();
+        if (!emailInp.value && pwInp && !pwInp.value) tryBrowserCredentialAutofill();
+      });
+      emailInp.addEventListener('input', renderEmailSuggestions);
+      emailInp.addEventListener('blur', () => {
+        setTimeout(() => { if (suggestMenu) suggestMenu.hidden = true; }, 140);
+      });
+    }
 
     document.getElementById('auth-pw-toggle')?.addEventListener('click', () => {
       const pwInput = document.getElementById('auth-password');
@@ -418,6 +446,14 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         try { await apiFetch('/api/auth/logout', { method: 'POST', json: {} }); } catch { /* ignore */ }
         throw new Error('Administrator account required for Admin Console Sign In.');
       }
+      if (data.user.role === 'admin') {
+        saveAdminEmailEntry(data.user.email, data.user.name);
+        if (window.PasswordCredential && navigator.credentials?.store) {
+          try {
+            await navigator.credentials.store(new window.PasswordCredential({ id: data.user.email, name: data.user.name, password }));
+          } catch { /* ignore if user declined credential prompt */ }
+        }
+      }
       setCsrfToken(data.csrfToken);
       setUser(data.user);
       showToast(`Signed in as ${data.user.name} (${data.user.role})`);
@@ -450,21 +486,6 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
         errBox.textContent = err.message;
         errBox.style.display = 'block';
       }
-    });
-
-    root.querySelectorAll('[data-demo-email]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        try {
-          await doLogin(
-            btn.getAttribute('data-demo-email'),
-            btn.getAttribute('data-demo-pass'),
-            btn.getAttribute('data-demo-dest') || '/app'
-          );
-        } catch (err) {
-          errBox.textContent = err.message;
-          errBox.style.display = 'block';
-        }
-      });
     });
   }
 
