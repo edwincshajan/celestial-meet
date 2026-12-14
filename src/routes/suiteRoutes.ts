@@ -135,6 +135,7 @@ export async function handleSuiteRoutes(
         name: peer.name,
         description: `${peer.role[0].toUpperCase() + peer.role.slice(1)} · ${peer.department}`,
         is_direct: true,
+        peer_user_id: peer.id,
         peer_avatar_color: peer.avatar_color,
         peer_avatar_url: peer.avatar_url || '',
       };

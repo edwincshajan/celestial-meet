@@ -31,10 +31,18 @@ export async function renderMeetingsPage(container, ctx) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  function formatZoomId(code) {
+    const clean = String(code || '').replace(/[^A-Za-z0-9]/g, '');
+    if (/^\d{9,11}$/.test(clean)) {
+      return `${clean.slice(0, 3)} ${clean.slice(3, 6)} ${clean.slice(6)}`;
+    }
+    return String(code || '—');
+  }
+
   function buildZoomInvitationText(m, inviteUrl) {
     const when = m.scheduled_start ? formatDateTime(m.scheduled_start) : 'Instant / Live Session';
     const lines = [
-      `${m.host_name || user.name} is inviting you to a Celestial Meet session.`,
+      `${m.host_name || user.name} is inviting you to a scheduled Celestial Meet (Zoom) meeting.`,
       '',
       `Topic: ${m.title}`,
       `Time: ${when}`,
@@ -42,7 +50,7 @@ export async function renderMeetingsPage(container, ctx) {
       'Join Celestial Meet Meeting',
       inviteUrl,
       '',
-      `Meeting ID: ${m.room_code}`,
+      `Meeting ID: ${formatZoomId(m.room_code)}`,
     ];
     if (m.passcode) lines.push(`Passcode: ${m.passcode}`);
     return lines.join('\n');
@@ -205,35 +213,89 @@ export async function renderMeetingsPage(container, ctx) {
 
     if (modalMode === 'invite' && modalPayload) {
       const { meeting, inviteToken } = modalPayload;
-      const storedTok = inviteToken || sessionStorage.getItem(`cm_new_invite_${meeting.id}`) || '';
-      const inviteUrl = storedTok
+      let storedTok = inviteToken || sessionStorage.getItem(`cm_new_invite_${meeting.id}`) || '';
+      let inviteUrl = storedTok
         ? `${window.location.origin}/join/${encodeURIComponent(storedTok)}`
         : `${window.location.origin}/app/room/${encodeURIComponent(meeting.id)}`;
-      const fullInvite = buildZoomInvitationText(meeting, inviteUrl);
+      let fullInvite = buildZoomInvitationText(meeting, inviteUrl);
 
       backdrop.innerHTML = `
-        <div class="modal-card" style="max-width:560px;" role="dialog" aria-modal="true" aria-labelledby="mtg-inv-title">
+        <div class="modal-card" style="max-width:580px;" role="dialog" aria-modal="true" aria-labelledby="mtg-inv-title">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <div>
               <span class="badge badge-blue">Zoom-Style Meeting Invite</span>
-              <h2 id="mtg-inv-title" style="margin:6px 0 0;font-size:20px;">Copy Meeting Invitation</h2>
+              <h2 id="mtg-inv-title" style="margin:6px 0 0;font-size:20px;">Copy Invitation &amp; Ring Participants</h2>
             </div>
             <button type="button" class="btn btn-ghost btn-sm" id="close-mtg-modal" aria-label="Close">✕</button>
           </div>
           <div class="card" style="background:var(--cm-bg);padding:14px;margin-bottom:14px;">
-            <pre style="margin:0;white-space:pre-wrap;font-family:var(--cm-font);font-size:13px;line-height:1.5;color:var(--cm-text);">${esc(fullInvite)}</pre>
+            <pre id="inv-preview-text" style="margin:0;white-space:pre-wrap;font-family:var(--cm-font);font-size:13px;line-height:1.5;color:var(--cm-text);">${esc(fullInvite)}</pre>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:14px;">
             <button type="button" class="btn btn-secondary btn-sm" id="inv-gen-fresh-btn">+ Generate Fresh Invite Link</button>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-secondary btn-sm" id="inv-copy-link-btn">Copy Join Link</button>
               <button type="button" class="btn btn-primary btn-sm" id="inv-copy-full-btn">Copy Full Invitation</button>
             </div>
           </div>
+          <div class="card" style="padding:12px;border:1px solid var(--cm-border);background:var(--cm-bg-soft, var(--cm-bg));">
+            <div style="font-size:12.5px;font-weight:700;margin-bottom:8px;">Call / Ring Someone Directly (Zoom Ringtone)</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="inv-ring-user" class="input" style="flex:1;min-width:180px;">
+                <option value="">Loading directory…</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="inv-ring-audio-btn">Ring Audio</button>
+              <button type="button" class="btn btn-primary btn-sm" id="inv-ring-video-btn">Ring Video</button>
+            </div>
+          </div>
         </div>
       `;
       document.body.appendChild(backdrop);
       bindModalClose();
+
+      const updateInviteDisplay = (tok) => {
+        storedTok = tok;
+        sessionStorage.setItem(`cm_new_invite_${meeting.id}`, tok);
+        inviteUrl = `${window.location.origin}/join/${encodeURIComponent(tok)}`;
+        fullInvite = buildZoomInvitationText(meeting, inviteUrl);
+        const pre = backdrop.querySelector('#inv-preview-text');
+        if (pre) pre.textContent = fullInvite;
+      };
+
+      if (!storedTok && isStaff && meeting.status !== 'ended') {
+        apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/invites`, {
+          method: 'POST',
+          json: { label: 'Zoom Invite Link', expiresInHours: 72, allowGuests: Boolean(meeting.allow_guests) },
+        }).then((invRes) => {
+          if (invRes?.token && backdrop.isConnected) updateInviteDisplay(invRes.token);
+        }).catch(() => {});
+      }
+
+      apiFetch('/api/auth/users-directory').then((uRes) => {
+        const sel = backdrop.querySelector('#inv-ring-user');
+        if (!sel) return;
+        const others = (uRes?.users || []).filter((u) => u.id !== user.id);
+        sel.innerHTML = others.length
+          ? others.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(u.role)})</option>`).join('')
+          : '<option value="">No other active users</option>';
+      }).catch(() => {});
+
+      const sendRing = async (callMode) => {
+        const targetId = backdrop.querySelector('#inv-ring-user')?.value;
+        if (!targetId) { showToast('Select a user to ring.', 'error'); return; }
+        try {
+          await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/ring`, {
+            method: 'POST',
+            json: { targetUserId: targetId, callMode },
+          });
+          showToast(`Ringing participant (${callMode} call)…`);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      };
+      backdrop.querySelector('#inv-ring-audio-btn')?.addEventListener('click', () => sendRing('audio'));
+      backdrop.querySelector('#inv-ring-video-btn')?.addEventListener('click', () => sendRing('video'));
+
       backdrop.querySelector('#inv-copy-link-btn').addEventListener('click', () => {
         navigator.clipboard?.writeText(inviteUrl);
         showToast('Join link copied to clipboard.');
@@ -248,8 +310,7 @@ export async function renderMeetingsPage(container, ctx) {
             method: 'POST',
             json: { label: 'Room Invite Link', expiresInHours: 72, allowGuests: Boolean(meeting.allow_guests) },
           });
-          sessionStorage.setItem(`cm_new_invite_${meeting.id}`, invRes.token);
-          openModal('invite', { meeting, inviteToken: invRes.token });
+          updateInviteDisplay(invRes.token);
           showToast('New hashed invite link generated.');
         } catch (err) {
           showToast(err.message, 'error');

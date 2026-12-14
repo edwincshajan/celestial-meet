@@ -1,4 +1,4 @@
-import { apiFetch, esc, formatBytes, formatDateTime, renderThemeToggleBtn, showToast } from '../api.js';
+import { apiFetch, esc, formatBytes, formatDateTime, playZoomChime, renderThemeToggleBtn, showToast } from '../api.js';
 
 function initials(name) {
   return String(name || 'C').split(/\s+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
@@ -634,6 +634,7 @@ export async function renderChatPage(container, ctx) {
             <div class="tg-head-actions">
               <button type="button" class="tg-light-btn ${msgSearchOpen ? 'active' : ''}" id="tg-search-toggle" title="Search messages" aria-label="Search messages">🔍</button>
               <button type="button" class="tg-light-btn ${infoOpen ? 'active' : ''}" id="tg-info-toggle" title="Chat Info" aria-label="Chat Info">ⓘ</button>
+              ${activeIsDm && active?.peer_user_id ? `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn" style="padding:7px 11px;" id="chat-audio-call" title="Audio Call">Call</button>` : ''}
               <button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="padding:7px 14px;" id="chat-goto-meetings">Video Call</button>
             </div>
           </header>
@@ -748,7 +749,35 @@ export async function renderChatPage(container, ctx) {
     drawSidebarList();
     drawMessages();
 
-    document.getElementById('chat-goto-meetings')?.addEventListener('click', () => navigate('/app/meetings'));
+    const launchDirectZoomCall = async (callMode) => {
+      if (activeIsDm && active?.peer_user_id) {
+        try {
+          playZoomChime('attend');
+          const res = await apiFetch('/api/meetings/instant-call', {
+            method: 'POST',
+            json: {
+              targetUserId: active.peer_user_id,
+              callMode,
+              title: `${user.name} ↔ ${active.name}`,
+            },
+          });
+          if (res.inviteToken) sessionStorage.setItem(`cm_new_invite_${res.meeting.id}`, res.inviteToken);
+          sessionStorage.setItem(`cm_auto_av_${res.meeting.id}`, JSON.stringify({
+            audio: true,
+            video: callMode === 'video',
+            skipMuteOnEntry: true,
+          }));
+          showToast(`Ringing ${active.name} (${callMode} call)…`);
+          navigate(`/app/room/${encodeURIComponent(res.meeting.id)}`);
+          return;
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }
+      navigate('/app/meetings');
+    };
+    document.getElementById('chat-audio-call')?.addEventListener('click', () => launchDirectZoomCall('audio'));
+    document.getElementById('chat-goto-meetings')?.addEventListener('click', () => launchDirectZoomCall('video'));
     document.getElementById('tg-mobile-back')?.addEventListener('click', () => { mobileThreadOpen = false; draw(); });
     document.getElementById('tg-new-chat-btn')?.addEventListener('click', () => { newChatOpen = !newChatOpen; draw(); });
     document.getElementById('tg-close-new-chat')?.addEventListener('click', () => { newChatOpen = false; draw(); });

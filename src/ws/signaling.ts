@@ -155,7 +155,9 @@ export class SignalingHub {
         return;
       }
       const topic = url.searchParams.get('topic');
-      if (topic) topics.add(topic);
+      if (topic && (!topic.startsWith('user:') || topic === `user:${session.user_id}`)) {
+        topics.add(topic);
+      }
       displayName = session.user.name;
     } else {
       socket.write('HTTP/1.1 404 Not Found\r\n\r\n');

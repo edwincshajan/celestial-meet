@@ -243,3 +243,63 @@ export function initAppSecurityAndViewport() {
     };
   }
 }
+
+let sharedAudioCtx = null;
+let activeRingTimer = null;
+
+function getAudioContext() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new Ctx();
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+export function playZoomChime(kind = 'join') {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const seq =
+      kind === 'doorbell' ? [[880, 0, 0.14, 0.08], [659.25, 0.15, 0.24, 0.08]] :
+      kind === 'leave' ? [[587.33, 0, 0.11, 0.055], [440, 0.11, 0.18, 0.05]] :
+      kind === 'ring' ? [[783.99, 0, 0.18, 0.09], [987.77, 0.18, 0.22, 0.09], [783.99, 0.48, 0.18, 0.09], [987.77, 0.66, 0.24, 0.09]] :
+      kind === 'chime' ? [[740, 0, 0.14, 0.06], [880, 0.13, 0.22, 0.06]] :
+      [[523.25, 0, 0.11, 0.065], [659.25, 0.1, 0.13, 0.07], [783.99, 0.21, 0.26, 0.075]];
+
+    for (const [freq, offset, dur, peak] of seq) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = kind === 'ring' ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now + offset);
+      gain.gain.setValueAtTime(0.0001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(peak, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    }
+  } catch {
+    // Ignore autoplay blocks cleanly
+  }
+}
+
+export function stopZoomRingtone() {
+  if (activeRingTimer) {
+    clearInterval(activeRingTimer);
+    activeRingTimer = null;
+  }
+}
+
+export function startZoomRingtone() {
+  stopZoomRingtone();
+  playZoomChime('ring');
+  activeRingTimer = setInterval(() => {
+    playZoomChime('ring');
+  }, 2400);
+}

@@ -886,4 +886,161 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     });
     assert.equal(blockedSw.status, 403);
   });
+
+  it('supports Zoom parity room lock, host participant bulk controls, instant calling, ring, and DM peer_user_id', async () => {
+    const loginInst = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'instructor@celestialmeet.edu', password: 'InstructorPass!2026' },
+    });
+    assert.equal(loginInst.status, 200);
+    const instCookie = extractSessionCookie(loginInst.setCookie);
+    const instCsrf = loginInst.data.csrfToken;
+
+    const loginLearner = await reqJson('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'learner@celestialmeet.edu', password: 'LearnerPass!2026' },
+    });
+    assert.equal(loginLearner.status, 200);
+    const learnerCookie = extractSessionCookie(loginLearner.setCookie);
+    const learnerCsrf = loginLearner.data.csrfToken;
+    const learnerId = loginLearner.data.user.id;
+
+    // 1. Create meeting with waitingRoomEnabled + passcode, then lock it
+    const mtgRes = await reqJson('/api/meetings', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {
+        title: 'Zoom Parity Lecture',
+        passcode: '654321',
+        waitingRoomEnabled: true,
+        allowGuests: true,
+        startImmediately: true,
+        createInviteLink: true,
+      },
+    });
+    assert.equal(mtgRes.status, 201);
+    const mtgId = mtgRes.data.meeting.id;
+    const invToken = mtgRes.data.inviteToken;
+
+    const lockRes = await reqJson(`/api/meetings/${mtgId}/settings`, {
+      method: 'PATCH',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { isLocked: true },
+    });
+    assert.equal(lockRes.status, 200);
+    assert.equal(lockRes.data.meeting.is_locked, 1);
+
+    const lockedJoin = await reqJson(`/api/meetings/${mtgId}/join`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { passcode: '654321' },
+    });
+    assert.equal(lockedJoin.status, 403);
+    assert.equal(lockedJoin.data.error.code, 'MEETING_LOCKED');
+
+    const lockedInviteJoin = await reqJson('/api/meetings/join-by-invite', {
+      method: 'POST',
+      json: { token: invToken, displayName: 'Locked Guest', passcode: '654321' },
+    });
+    assert.equal(lockedInviteJoin.status, 403);
+    assert.equal(lockedInviteJoin.data.error.code, 'MEETING_LOCKED');
+
+    // Unlock allows learner join into waiting room
+    const unlockRes = await reqJson(`/api/meetings/${mtgId}/settings`, {
+      method: 'PATCH',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { isLocked: false },
+    });
+    assert.equal(unlockRes.status, 200);
+    assert.equal(unlockRes.data.meeting.is_locked, 0);
+
+    const unlockedJoin = await reqJson(`/api/meetings/${mtgId}/join`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { passcode: '654321' },
+    });
+    assert.equal(unlockedJoin.status, 200);
+    assert.equal(unlockedJoin.data.status, 'waiting');
+    const learnerPartId = unlockedJoin.data.participantId;
+
+    // 2. Bulk Admit All, Mute All, Ask Unmute, Lower All Hands
+    const admitAll = await reqJson(`/api/meetings/${mtgId}/participants/__all__/action`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { action: 'admit_all' },
+    });
+    assert.equal(admitAll.status, 200);
+
+    const muteAll = await reqJson(`/api/meetings/${mtgId}/participants/__all__/action`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { action: 'mute_all' },
+    });
+    assert.equal(muteAll.status, 200);
+
+    const askUnmute = await reqJson(`/api/meetings/${mtgId}/participants/${learnerPartId}/action`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { action: 'ask_unmute' },
+    });
+    assert.equal(askUnmute.status, 200);
+
+    const lowerHands = await reqJson(`/api/meetings/${mtgId}/participants/__all__/action`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { action: 'lower_all_hands' },
+    });
+    assert.equal(lowerHands.status, 200);
+
+    // 3. Instant call, Ring, and Call Response
+    const callRes = await reqJson('/api/meetings/instant-call', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { targetUserId: learnerId, callMode: 'video', title: '1:1 Study Help' },
+    });
+    assert.equal(callRes.status, 201);
+    assert.equal(callRes.data.ringedUserIds[0], learnerId);
+    const callMtgId = callRes.data.meeting.id;
+
+    const ringRes = await reqJson(`/api/meetings/${callMtgId}/ring`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { targetUserId: learnerId, callMode: 'audio' },
+    });
+    assert.equal(ringRes.status, 200);
+
+    const respRes = await reqJson(`/api/meetings/${callMtgId}/call-response`, {
+      method: 'POST',
+      cookie: learnerCookie,
+      csrf: learnerCsrf,
+      json: { status: 'accepted', callerUserId: loginInst.data.user.id },
+    });
+    assert.equal(respRes.status, 200);
+    assert.equal(respRes.data.status, 'accepted');
+
+    // 4. DM channel creation exposes peer_user_id on GET /api/chat/channels
+    const dmRes = await reqJson('/api/chat/direct', {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { targetUserId: learnerId },
+    });
+    assert.equal(dmRes.status, 200);
+
+    const chRes = await reqJson('/api/chat/channels', { cookie: instCookie });
+    assert.equal(chRes.status, 200);
+    const dmCh = chRes.data.channels.find((c: Record<string, unknown>) => c.peer_user_id === learnerId);
+    assert.ok(dmCh, 'DM channel must expose peer_user_id');
+  });
 });

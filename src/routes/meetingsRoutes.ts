@@ -101,7 +101,8 @@ export async function handleMeetingsRoutes(
   url: URL,
   db: DatabaseSync,
   config: AppConfig,
-  broadcastMeetingEvent?: (meetingId: string, event: Record<string, unknown>) => void
+  broadcastMeetingEvent?: (meetingId: string, event: Record<string, unknown>) => void,
+  broadcastToTopic?: (topic: string, event: Record<string, unknown>) => void
 ): Promise<boolean> {
   const method = (req.method || 'GET').toUpperCase();
   const path = url.pathname;
@@ -270,7 +271,7 @@ export async function handleMeetingsRoutes(
     const tokenHash = sha256Hex(rawToken);
     const result = withTransaction(db, () => {
       const invite = db.prepare(`
-        SELECT i.*, m.id as m_id, m.status as m_status, m.waiting_room_enabled, m.allow_guests as m_allow_guests, m.host_id, m.passcode
+        SELECT i.*, m.id as m_id, m.status as m_status, m.waiting_room_enabled, m.allow_guests as m_allow_guests, m.host_id, m.passcode, m.is_locked
         FROM invite_tokens i
         JOIN meetings m ON m.id = i.meeting_id
         WHERE i.token_hash = ?
@@ -289,6 +290,9 @@ export async function handleMeetingsRoutes(
       const requiredPass = String(invite.passcode || '').trim();
       const suppliedPass = typeof body.passcode === 'string' ? body.passcode.trim() : '';
       const isHostInvite = session && (session.user_id === invite.host_id || session.user.role === 'admin');
+      if (Number(invite.is_locked) && !isHostInvite) {
+        throw new HttpError(403, 'MEETING_LOCKED', 'This meeting has been locked by the host.');
+      }
       if (requiredPass && !isHostInvite && suppliedPass !== requiredPass) {
         throw new HttpError(403, 'PASSCODE_REQUIRED', 'Meeting passcode is required or incorrect.');
       }
@@ -369,6 +373,9 @@ export async function handleMeetingsRoutes(
     if (meeting.status === 'ended') throw new HttpError(409, 'MEETING_ENDED', 'This meeting has ended.');
 
     const isHost = meeting.host_id === session.user_id || session.user.role === 'admin';
+    if (Number(meeting.is_locked) && !isHost) {
+      throw new HttpError(403, 'MEETING_LOCKED', 'This meeting has been locked by the host.');
+    }
     const requiredPass = String(meeting.passcode || '').trim();
     const suppliedPass = typeof body.passcode === 'string' ? body.passcode.trim() : '';
     if (requiredPass && !isHost && suppliedPass !== requiredPass) {
@@ -652,9 +659,43 @@ export async function handleMeetingsRoutes(
     }
 
     const body = await readJsonBody(req);
-    const action = requireEnum(body.action, 'action', ['admit', 'mute', 'remove', 'make_cohost', 'revoke_cohost'] as const);
+    const action = requireEnum(body.action, 'action', [
+      'admit',
+      'admit_all',
+      'mute',
+      'mute_all',
+      'ask_unmute',
+      'lower_all_hands',
+      'remove',
+      'make_cohost',
+      'revoke_cohost',
+    ] as const);
 
-    if (action === 'admit') {
+    if (action === 'admit_all') {
+      const waitingRows = db.prepare(`
+        SELECT p.id, p.user_id, p.display_name, p.role, u.email
+        FROM participants p
+        LEFT JOIN users u ON u.id = p.user_id
+        WHERE p.meeting_id = ? AND p.status = 'waiting'
+      `).all(meetingId) as Array<{ id: string; user_id: string | null; display_name: string; role: string; email: string | null }>;
+      db.prepare(`UPDATE participants SET status = 'admitted' WHERE meeting_id = ? AND status = 'waiting'`).run(meetingId);
+      for (const pRow of waitingRows) {
+        recordAutoAttendanceCheckin(db, {
+          meetingId,
+          participantId: pRow.id,
+          userId: pRow.user_id,
+          attendeeName: pRow.display_name,
+          attendeeEmail: pRow.email || '',
+          attendeeRole: pRow.role,
+        });
+      }
+    } else if (action === 'mute_all') {
+      db.prepare(`
+        UPDATE participants
+        SET status = 'muted', audio_enabled = 0
+        WHERE meeting_id = ? AND role NOT IN ('host', 'cohost') AND status IN ('admitted', 'muted')
+      `).run(meetingId);
+    } else if (action === 'admit') {
       db.prepare(`UPDATE participants SET status = 'admitted' WHERE id = ? AND meeting_id = ?`).run(participantId, meetingId);
       const pRow = db.prepare(`SELECT p.user_id, p.display_name, p.role, u.email FROM participants p LEFT JOIN users u ON u.id = p.user_id WHERE p.id = ?`).get(participantId) as { user_id: string | null; display_name: string; role: string; email: string | null } | undefined;
       if (pRow) {
@@ -690,7 +731,12 @@ export async function handleMeetingsRoutes(
       ipAddress: getClientIp(req),
     });
 
-    broadcastMeetingEvent?.(meetingId, { type: 'host_participant_action', participantId, action });
+    broadcastMeetingEvent?.(meetingId, {
+      type: 'host_participant_action',
+      participantId,
+      action,
+      byDisplayName: session.user.name,
+    });
     sendJson(res, 200, { ok: true, action, participantId });
     return true;
   }
@@ -724,17 +770,20 @@ export async function handleMeetingsRoutes(
     const allowParticipantShare = body.allowParticipantShare !== undefined ? (optionalBool(body.allowParticipantShare, false) ? 1 : 0) : Number(meeting.allow_participant_share ?? 0);
     const allowParticipantRecord = body.allowParticipantRecord !== undefined ? (optionalBool(body.allowParticipantRecord, false) ? 1 : 0) : Number(meeting.allow_participant_record ?? 0);
     const allowParticipantWhiteboard = body.allowParticipantWhiteboard !== undefined ? (optionalBool(body.allowParticipantWhiteboard, false) ? 1 : 0) : Number(meeting.allow_participant_whiteboard ?? 0);
+    const isLocked = body.isLocked !== undefined ? (optionalBool(body.isLocked, false) ? 1 : 0) : Number(meeting.is_locked ?? 0);
 
     db.prepare(`
       UPDATE meetings
       SET waiting_room_enabled = ?, allow_guests = ?, passcode = ?, host_video_on = ?, participant_video_on = ?,
           audio_mode = ?, allow_join_before_host = ?, mute_upon_entry = ?, auto_record_mode = ?,
-          allow_participant_share = ?, allow_participant_record = ?, allow_participant_whiteboard = ?
+          allow_participant_share = ?, allow_participant_record = ?, allow_participant_whiteboard = ?,
+          is_locked = ?
       WHERE id = ?
     `).run(
       waitingRoomEnabled, allowGuests, passcode, hostVideoOn, participantVideoOn,
       audioMode, allowJoinBeforeHost, muteUponEntry, autoRecordMode,
       allowParticipantShare, allowParticipantRecord, allowParticipantWhiteboard,
+      isLocked,
       meetingId
     );
 
@@ -743,6 +792,8 @@ export async function handleMeetingsRoutes(
       allowParticipantShare: Boolean(allowParticipantShare),
       allowParticipantRecord: Boolean(allowParticipantRecord),
       allowParticipantWhiteboard: Boolean(allowParticipantWhiteboard),
+      isLocked: Boolean(isLocked),
+      waitingRoomEnabled: Boolean(waitingRoomEnabled),
       byDisplayName: session.user.name,
     });
 
@@ -816,6 +867,155 @@ export async function handleMeetingsRoutes(
       ipAddress: getClientIp(req),
     });
     sendJson(res, 200, { ok: true, revokedAt });
+    return true;
+  }
+
+  // Instant Zoom-style call from Chat or Quick Call (rings target users in real time)
+  if (path === '/api/meetings/instant-call' && method === 'POST') {
+    const session = requireAuth(db, req);
+    const body = await readJsonBody(req);
+    const callMode = body.callMode === 'audio' ? 'audio' : 'video';
+    const rawTargets = Array.isArray(body.targetUserIds)
+      ? body.targetUserIds.map((v) => String(v || '').trim()).filter(Boolean)
+      : (typeof body.targetUserId === 'string' && body.targetUserId.trim() ? [body.targetUserId.trim()] : []);
+    const targetIds = Array.from(new Set(rawTargets)).filter((id) => id !== session.user_id).slice(0, 20);
+
+    const title = optionalString(body.title, 'title', 160)
+      || (callMode === 'audio' ? `${session.user.name} · Audio Call` : `${session.user.name} · Video Call`);
+    const passcode = String(crypto.randomInt(100000, 999999));
+    const meetingId = newId('mtg');
+    const roomCode = generateRoomCode();
+    const nowIso = new Date().toISOString();
+    const hostVideoOn = callMode === 'video' ? 1 : 0;
+    const participantVideoOn = callMode === 'video' ? 1 : 0;
+
+    let initialToken = '';
+    withTransaction(db, () => {
+      db.prepare(`
+        INSERT INTO meetings (
+          id, room_code, title, description, host_id, status, waiting_room_enabled, allow_guests, recording_consent_required,
+          passcode, host_video_on, participant_video_on, audio_mode, allow_join_before_host, mute_upon_entry, auto_record_mode,
+          allow_participant_share, allow_participant_record, allow_participant_whiteboard,
+          started_at
+        )
+        VALUES (?, ?, ?, ?, ?, 'live', 0, 1, 0, ?, ?, ?, 'both', 1, 0, 'none', 1, 0, 1, ?)
+      `).run(
+        meetingId,
+        roomCode,
+        title,
+        `Instant Zoom ${callMode} call started by ${session.user.name}`,
+        session.user_id,
+        passcode,
+        hostVideoOn,
+        participantVideoOn,
+        nowIso
+      );
+
+      initialToken = generateOpaqueToken(32);
+      db.prepare(`
+        INSERT INTO invite_tokens (id, meeting_id, token_hash, label, created_by, allow_guests, max_uses, expires_at)
+        VALUES (?, ?, ?, ?, ?, 1, 50, ?)
+      `).run(
+        newId('inv'),
+        meetingId,
+        sha256Hex(initialToken),
+        'Instant Call Invite',
+        session.user_id,
+        new Date(Date.now() + 24 * 3600_000).toISOString()
+      );
+    });
+
+    const meeting = db.prepare('SELECT * FROM meetings WHERE id = ?').get(meetingId);
+    for (const targetId of targetIds) {
+      broadcastToTopic?.(`user:${targetId}`, {
+        type: 'incoming_call',
+        meetingId,
+        roomCode,
+        passcode,
+        inviteToken: initialToken,
+        title,
+        callMode,
+        callerUserId: session.user_id,
+        callerName: session.user.name,
+        callerRole: session.user.role,
+        callerAvatarColor: session.user.avatar_color || '#155EEF',
+        sentAt: nowIso,
+      });
+    }
+
+    recordAuditEvent(db, {
+      actorUserId: session.user_id,
+      entityType: 'meeting',
+      entityId: meetingId,
+      eventType: 'instant_call_started',
+      details: { callMode, targetIds },
+      ipAddress: getClientIp(req),
+    });
+
+    sendJson(res, 201, { meeting, inviteToken: initialToken, ringedUserIds: targetIds });
+    return true;
+  }
+
+  // Ring specific participants into an existing meeting
+  const ringMatch = path.match(/^\/api\/meetings\/([^/]+)\/ring$/);
+  if (ringMatch && method === 'POST') {
+    const session = requireAuth(db, req);
+    const meetingId = decodeURIComponent(ringMatch[1]);
+    const meeting = db.prepare('SELECT * FROM meetings WHERE id = ?').get(meetingId) as Record<string, unknown> | undefined;
+    if (!meeting) throw new HttpError(404, 'MEETING_NOT_FOUND', 'Meeting not found.');
+    if (meeting.status === 'ended') throw new HttpError(409, 'MEETING_ENDED', 'This meeting has already ended.');
+
+    const body = await readJsonBody(req);
+    const callMode = body.callMode === 'audio' ? 'audio' : 'video';
+    const rawTargets = Array.isArray(body.targetUserIds)
+      ? body.targetUserIds.map((v) => String(v || '').trim()).filter(Boolean)
+      : (typeof body.targetUserId === 'string' && body.targetUserId.trim() ? [body.targetUserId.trim()] : []);
+    const targetIds = Array.from(new Set(rawTargets)).filter((id) => id !== session.user_id).slice(0, 30);
+    if (!targetIds.length) {
+      throw new HttpError(400, 'TARGETS_REQUIRED', 'Select at least one person to call.');
+    }
+
+    const nowIso = new Date().toISOString();
+    for (const targetId of targetIds) {
+      broadcastToTopic?.(`user:${targetId}`, {
+        type: 'incoming_call',
+        meetingId,
+        roomCode: String(meeting.room_code || ''),
+        passcode: String(meeting.passcode || ''),
+        title: String(meeting.title || 'Celestial Meet Call'),
+        callMode,
+        callerUserId: session.user_id,
+        callerName: session.user.name,
+        callerRole: session.user.role,
+        callerAvatarColor: session.user.avatar_color || '#155EEF',
+        sentAt: nowIso,
+      });
+    }
+
+    sendJson(res, 200, { ok: true, ringedUserIds: targetIds });
+    return true;
+  }
+
+  // Notify meeting & caller when an incoming call is accepted or declined
+  const callRespMatch = path.match(/^\/api\/meetings\/([^/]+)\/call-response$/);
+  if (callRespMatch && method === 'POST') {
+    const session = requireAuth(db, req);
+    const meetingId = decodeURIComponent(callRespMatch[1]);
+    const body = await readJsonBody(req);
+    const status = requireEnum(body.status, 'status', ['accepted', 'declined', 'busy'] as const);
+    const payload = {
+      type: 'call_response',
+      meetingId,
+      userId: session.user_id,
+      userName: session.user.name,
+      status,
+      respondedAt: new Date().toISOString(),
+    };
+    broadcastMeetingEvent?.(meetingId, payload);
+    if (typeof body.callerUserId === 'string' && body.callerUserId.trim()) {
+      broadcastToTopic?.(`user:${body.callerUserId.trim()}`, payload);
+    }
+    sendJson(res, 200, { ok: true, status });
     return true;
   }
 

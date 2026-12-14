@@ -1,4 +1,4 @@
-import { apiFetch, esc, showToast } from '../api.js';
+import { apiFetch, esc, playZoomChime, showToast } from '../api.js';
 
 export async function renderMeetingRoomPage(container, ctx, meetingId) {
   const { user, navigate } = ctx;
@@ -54,8 +54,22 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     allowParticipantShare: Boolean(meeting.allow_participant_share),
     allowParticipantRecord: Boolean(meeting.allow_participant_record),
     allowParticipantWhiteboard: Boolean(meeting.allow_participant_whiteboard),
+    isLocked: Boolean(meeting.is_locked),
+    waitingRoomEnabled: Boolean(meeting.waiting_room_enabled),
   };
   let shieldInfoOpen = false;
+  let askUnmuteModal = null;
+  let joinChimePlayed = false;
+  let directoryUsersCache = null;
+
+  let autoAvPref = null;
+  try {
+    const rawAv = sessionStorage.getItem(`cm_auto_av_${meetingId}`);
+    if (rawAv) {
+      sessionStorage.removeItem(`cm_auto_av_${meetingId}`);
+      autoAvPref = JSON.parse(rawAv);
+    }
+  } catch { autoAvPref = null; }
   const myGrantedPerms = {
     screen_share: false,
     recording: false,
@@ -308,26 +322,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   }
 
   function playTestChime(freqA = 523.25, freqB = 659.25) {
-    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextCtor) return;
-    try {
-      const ctxAudio = new AudioContextCtor();
-      const now = ctxAudio.currentTime;
-      const gain = ctxAudio.createGain();
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-      gain.connect(ctxAudio.destination);
-
-      const osc1 = ctxAudio.createOscillator();
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(freqA, now);
-      osc1.frequency.setValueAtTime(freqB, now + 0.18);
-      osc1.connect(gain);
-      osc1.start(now);
-      osc1.stop(now + 0.56);
-      setTimeout(() => { try { ctxAudio.close(); } catch { /* ignore */ } }, 650);
-    } catch { /* ignore audio playback block */ }
+    playZoomChime(freqA > 550 ? 'chime' : 'attend');
   }
 
   function formatElapsed() {
@@ -707,6 +702,8 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         ws.send(JSON.stringify({ type: 'media_state', audioEnabled, videoEnabled, screenSharing }));
       }
       await refreshRoomData();
+      const hasWaiting = participants.some((p) => p.status === 'waiting');
+      playZoomChime(hasWaiting && isPrivileged() ? 'doorbell' : 'join');
     } else if (msg.type === 'offer') {
       try {
         const remoteId = msg.fromParticipantId;
@@ -770,6 +767,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     } else if (msg.type === 'peer_offline') {
       closePeerConnection(msg.participantId);
       raisedHands.delete(msg.participantId);
+      playZoomChime('leave');
       renderVideoGrid();
     } else if (msg.type === 'meeting_started') {
       meeting.status = 'live';
@@ -790,17 +788,37 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       }
       draw();
     } else if (msg.type === 'host_participant_action') {
-      if (msg.participantId === ticketObj.participantId) {
+      const selfMuteNow = () => {
+        audioEnabled = false;
+        stopAudioMeter();
+        localStream?.getAudioTracks().forEach((t) => { t.enabled = false; });
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'media_state', audioEnabled: false, videoEnabled, screenSharing }));
+        }
+      };
+
+      if (msg.action === 'admit_all' && ticketObj.status === 'waiting') {
+        ticketObj.status = 'admitted';
+        playZoomChime('join');
+        showToast('You have been admitted from the waiting room!');
+      } else if (msg.action === 'mute_all' && !isPrivileged()) {
+        selfMuteNow();
+        showToast(`${msg.byDisplayName || 'Host'} muted all participants.`);
+      } else if (msg.action === 'lower_all_hands') {
+        raisedHands.clear();
+        showToast(`${msg.byDisplayName || 'Host'} lowered all raised hands.`);
+      } else if (msg.action === 'ask_unmute' && (msg.participantId === ticketObj.participantId || (msg.participantId === '__all__' && !isPrivileged()))) {
+        if (!audioEnabled) {
+          askUnmuteModal = { byDisplayName: msg.byDisplayName || 'Host' };
+          playZoomChime('chime');
+        }
+      } else if (msg.participantId === ticketObj.participantId) {
         if (msg.action === 'admit') {
           ticketObj.status = 'admitted';
+          playZoomChime('join');
           showToast('You have been admitted from the waiting room!');
         } else if (msg.action === 'mute') {
-          audioEnabled = false;
-          stopAudioMeter();
-          localStream?.getAudioTracks().forEach((t) => { t.enabled = false; });
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'media_state', audioEnabled: false, videoEnabled, screenSharing }));
-          }
+          selfMuteNow();
           showToast('Host muted your microphone.');
         } else if (msg.action === 'make_cohost') {
           ticketObj.role = 'cohost';
@@ -844,7 +862,15 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       roomPerms.allowParticipantShare = Boolean(msg.allowParticipantShare);
       roomPerms.allowParticipantRecord = Boolean(msg.allowParticipantRecord);
       roomPerms.allowParticipantWhiteboard = Boolean(msg.allowParticipantWhiteboard);
-      showToast(`${msg.byDisplayName || 'Host'} updated room permissions.`);
+      if (msg.isLocked !== undefined) {
+        roomPerms.isLocked = Boolean(msg.isLocked);
+        meeting.is_locked = roomPerms.isLocked ? 1 : 0;
+      }
+      if (msg.waitingRoomEnabled !== undefined) {
+        roomPerms.waitingRoomEnabled = Boolean(msg.waitingRoomEnabled);
+        meeting.waiting_room_enabled = roomPerms.waitingRoomEnabled ? 1 : 0;
+      }
+      showToast(`${msg.byDisplayName || 'Host'} updated room security.`);
       draw();
     } else if (msg.type === 'participant_joined') {
       await refreshRoomData();
@@ -1973,6 +1999,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
             <h1 class="zoom-room-title" title="${esc(meeting.title)}">${esc(meeting.title)}</h1>
             <button type="button" class="zoom-code-chip" id="zoom-copy-code" title="Copy room code">${esc(meeting.room_code)}</button>
             <span class="zoom-timer-pill" id="zoom-elapsed-timer" style="display:${zoomSettings.showTimer ? 'inline-block' : 'none'};">${esc(formatElapsed())}</span>
+            ${roomPerms.isLocked ? `<span class="badge badge-red" title="Meeting is locked by Host">🔒 LOCKED</span>` : ''}
             ${(meeting.is_recording || isRecorderActive) ? `
               <span class="badge badge-red">
                 <span class="pulse-dot"></span> ${isRecorderPaused ? 'PAUSED' : 'REC'}
@@ -2255,8 +2282,16 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                 <div class="zoom-drawer-body">
                   ${isPrivileged() ? `
                     <div style="background:#171923;border:1px solid #262A3A;border-radius:10px;padding:10px 12px;margin-bottom:8px;">
-                      <strong style="display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:8px;">Host &amp; Co-Host Security</strong>
+                      <strong style="display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:8px;">Zoom Host Controls</strong>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                        <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;font-size:11px;padding:4px 8px;" data-p-bulk="mute_all">Mute All</button>
+                        <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;font-size:11px;padding:4px 8px;" data-p-bulk="ask_unmute">Ask All Unmute</button>
+                        ${participants.some((p) => p.status === 'waiting') ? `<button type="button" class="btn btn-primary btn-sm" style="font-size:11px;padding:4px 8px;" data-p-bulk="admit_all">Admit All (${participants.filter((p) => p.status === 'waiting').length})</button>` : ''}
+                        ${raisedHands.size > 0 ? `<button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;font-size:11px;padding:4px 8px;" data-p-bulk="lower_all_hands">Lower All Hands</button>` : ''}
+                      </div>
                       <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:#E2E8F0;">
+                        <label class="checkbox-row"><input type="checkbox" id="perm-lock-toggle" ${roomPerms.isLocked ? 'checked' : ''} /> Lock Meeting</label>
+                        <label class="checkbox-row"><input type="checkbox" id="perm-waiting-toggle" ${roomPerms.waitingRoomEnabled ? 'checked' : ''} /> Enable Waiting Room</label>
                         <label class="checkbox-row"><input type="checkbox" id="perm-share-toggle" ${roomPerms.allowParticipantShare ? 'checked' : ''} /> Allow Participants to Share Screen</label>
                         <label class="checkbox-row"><input type="checkbox" id="perm-record-toggle" ${roomPerms.allowParticipantRecord ? 'checked' : ''} /> Allow Participants to Record</label>
                         <label class="checkbox-row"><input type="checkbox" id="perm-wb-toggle" ${roomPerms.allowParticipantWhiteboard ? 'checked' : ''} /> Allow Whiteboard Annotate</label>
@@ -2278,7 +2313,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                           ${isHost && p.role !== 'host' ? `
                             <button type="button" class="btn btn-dark btn-sm" style="padding:3px 8px;font-size:11px;border-color:#303445;" data-p-act="${p.role === 'cohost' ? 'revoke_cohost' : 'make_cohost'}" data-p-id="${esc(p.id)}">${p.role === 'cohost' ? 'Revoke Co-Host' : 'Make Co-Host'}</button>
                           ` : ''}
-                          <button type="button" class="btn btn-dark btn-sm" style="padding:3px 8px;font-size:11px;border-color:#303445;" data-p-act="mute" data-p-id="${esc(p.id)}">Mute</button>
+                          ${!p.audio_enabled && p.status !== 'waiting'
+                            ? `<button type="button" class="btn btn-dark btn-sm" style="padding:3px 8px;font-size:11px;border-color:#303445;" data-p-act="ask_unmute" data-p-id="${esc(p.id)}">Ask Unmute</button>`
+                            : `<button type="button" class="btn btn-dark btn-sm" style="padding:3px 8px;font-size:11px;border-color:#303445;" data-p-act="mute" data-p-id="${esc(p.id)}">Mute</button>`}
                           <button type="button" class="btn btn-ghost btn-sm" style="padding:3px 6px;font-size:11px;color:#F87171;" data-p-act="remove" data-p-id="${esc(p.id)}">Remove</button>
                         ` : ''}
                       </div>
@@ -2330,6 +2367,22 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                 </div>
               ` : `
                 <div class="zoom-drawer-body">
+                  <div style="background:#171923;border:1px solid #262A3A;border-radius:8px;padding:10px;">
+                    <div style="font-size:11.5px;color:#93C5FD;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;">Room Credentials &amp; Ring</div>
+                    <div style="font-size:12px;color:#E2E8F0;display:grid;gap:4px;margin-bottom:8px;">
+                      <div>ID: <code>${esc(meeting.room_code)}</code></div>
+                      ${meeting.passcode ? `<div>Passcode: <code>${esc(meeting.passcode)}</code></div>` : ''}
+                    </div>
+                    <div style="display:grid;gap:6px;">
+                      <select id="room-ring-user" class="lib-dark-input" style="padding:6px 8px;font-size:12px;">
+                        <option value="">Select colleague to ring…</option>
+                      </select>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" class="btn btn-dark btn-sm" style="flex:1;border-color:#303445;" id="room-ring-audio-btn">Ring Audio</button>
+                        <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="room-ring-video-btn">Ring Video</button>
+                      </div>
+                    </div>
+                  </div>
                   <div style="font-size:12px;color:#9CA4B5;">Shareable Invite Links (SHA-256 Token Hashing)</div>
                   ${latestInviteUrl ? `
                     <div style="background:rgba(21,94,239,0.16);border:1px solid rgba(59,130,246,0.4);border-radius:8px;padding:10px;">
@@ -2449,12 +2502,18 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
           </div>
         </footer>
         ${dockMenu === 'security' && isPrivileged() ? `
-          <div class="zoom-dock-menu" style="left:50%;transform:translateX(-50%);width:280px;" id="zoom-security-popover" role="menu" aria-label="Meeting security settings">
-            <strong style="display:block;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:10px;">Allow Participants to:</strong>
-            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:#E5E9F0;">
+          <div class="zoom-dock-menu" style="left:50%;transform:translateX(-50%);width:290px;" id="zoom-security-popover" role="menu" aria-label="Meeting security settings">
+            <strong style="display:block;font-size:12px;text-transform:uppercase;letter-spacing:0.05em;color:#93C5FD;margin-bottom:10px;">Zoom Security Controls</strong>
+            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:#E5E9F0;margin-bottom:10px;">
+              <label class="checkbox-row"><input type="checkbox" id="dock-sec-lock" ${roomPerms.isLocked ? 'checked' : ''} /> Lock Meeting</label>
+              <label class="checkbox-row"><input type="checkbox" id="dock-sec-waiting" ${roomPerms.waitingRoomEnabled ? 'checked' : ''} /> Enable Waiting Room</label>
               <label class="checkbox-row"><input type="checkbox" id="dock-sec-share" ${roomPerms.allowParticipantShare ? 'checked' : ''} /> Share Screen</label>
               <label class="checkbox-row"><input type="checkbox" id="dock-sec-record" ${roomPerms.allowParticipantRecord ? 'checked' : ''} /> Record Session</label>
               <label class="checkbox-row"><input type="checkbox" id="dock-sec-wb" ${roomPerms.allowParticipantWhiteboard ? 'checked' : ''} /> Annotate Whiteboard</label>
+            </div>
+            <div style="display:flex;gap:6px;padding-top:8px;border-top:1px solid #262A3A;">
+              <button type="button" class="btn btn-dark btn-sm" style="flex:1;border-color:#303445;font-size:11.5px;" data-p-bulk="mute_all">Mute All</button>
+              <button type="button" class="btn btn-dark btn-sm" style="flex:1;border-color:#303445;font-size:11.5px;" data-p-bulk="lower_all_hands">Lower Hands</button>
             </div>
           </div>
         ` : ''}
@@ -2504,6 +2563,19 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               <div style="display:flex;justify-content:flex-end;gap:10px;">
                 <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="cancel-perm-req-modal">Cancel</button>
                 <button type="button" class="btn btn-primary btn-sm" id="send-perm-req-btn">Request Permission</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+        ${askUnmuteModal ? `
+          <div class="zoom-settings-backdrop" id="zoom-ask-unmute-modal" role="dialog" aria-modal="true" aria-labelledby="ask-unmute-title">
+            <div class="modal-card" style="max-width:420px;background:#141620;color:#fff;border:1px solid #262A3A;border-radius:18px;">
+              <span class="badge badge-blue">HOST AUDIO REQUEST</span>
+              <h2 id="ask-unmute-title" style="margin:10px 0 8px;font-size:19px;color:#fff;">The host would like you to unmute</h2>
+              <p style="margin:0 0 18px;font-size:13.5px;color:#AEB6C4;"><strong>${esc(askUnmuteModal.byDisplayName)}</strong> asked you to unmute your microphone for everyone in the room.</p>
+              <div style="display:flex;justify-content:flex-end;gap:10px;">
+                <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="ask-unmute-stay">Stay Muted</button>
+                <button type="button" class="btn btn-primary btn-sm" id="ask-unmute-accept">Unmute Now</button>
               </div>
             </div>
           </div>
@@ -2727,6 +2799,17 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         } catch { /* fallback to WS state */ }
       }
     };
+    document.getElementById('perm-lock-toggle')?.addEventListener('change', (e) => {
+      roomPerms.isLocked = e.target.checked;
+      meeting.is_locked = roomPerms.isLocked ? 1 : 0;
+      broadcastRoomPerms();
+      draw();
+    });
+    document.getElementById('perm-waiting-toggle')?.addEventListener('change', (e) => {
+      roomPerms.waitingRoomEnabled = e.target.checked;
+      meeting.waiting_room_enabled = roomPerms.waitingRoomEnabled ? 1 : 0;
+      broadcastRoomPerms();
+    });
     document.getElementById('perm-share-toggle')?.addEventListener('change', (e) => {
       roomPerms.allowParticipantShare = e.target.checked;
       broadcastRoomPerms();
@@ -3015,6 +3098,17 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       recMenuOpen = false;
       draw();
     });
+    document.getElementById('dock-sec-lock')?.addEventListener('change', (e) => {
+      roomPerms.isLocked = e.target.checked;
+      meeting.is_locked = roomPerms.isLocked ? 1 : 0;
+      broadcastRoomPerms();
+      draw();
+    });
+    document.getElementById('dock-sec-waiting')?.addEventListener('change', (e) => {
+      roomPerms.waitingRoomEnabled = e.target.checked;
+      meeting.waiting_room_enabled = roomPerms.waitingRoomEnabled ? 1 : 0;
+      broadcastRoomPerms();
+    });
     document.getElementById('dock-sec-share')?.addEventListener('change', (e) => {
       roomPerms.allowParticipantShare = e.target.checked;
       broadcastRoomPerms();
@@ -3207,13 +3301,78 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
     container.querySelectorAll('[data-p-act]').forEach((btn) => {
       btn.addEventListener('click', async () => {
+        const act = btn.getAttribute('data-p-act');
         await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/participants/${encodeURIComponent(btn.getAttribute('data-p-id'))}/action`, {
           method: 'POST',
-          json: { action: btn.getAttribute('data-p-act') },
+          json: { action: act },
         });
+        if (act === 'ask_unmute') showToast('Sent unmute prompt to participant.');
         await refreshRoomData();
       });
     });
+
+    container.querySelectorAll('[data-p-bulk]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const act = btn.getAttribute('data-p-bulk');
+        try {
+          await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/participants/__all__/action`, {
+            method: 'POST',
+            json: { action: act },
+          });
+          dockMenu = null;
+          if (act === 'mute_all') showToast('Muted all participants.');
+          else if (act === 'ask_unmute') showToast('Asked all muted participants to unmute.');
+          else if (act === 'admit_all') showToast('Admitted all waiting participants.');
+          else if (act === 'lower_all_hands') { raisedHands.clear(); showToast('Lowered all raised hands.'); }
+          await refreshRoomData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    });
+
+    document.getElementById('ask-unmute-stay')?.addEventListener('click', () => {
+      askUnmuteModal = null;
+      draw();
+    });
+    document.getElementById('ask-unmute-accept')?.addEventListener('click', async () => {
+      askUnmuteModal = null;
+      await requestMedia(true, videoEnabled);
+      draw();
+    });
+
+    if (activeDrawer === 'invites') {
+      const populateRingSel = (usersList) => {
+        const sel = document.getElementById('room-ring-user');
+        if (!sel) return;
+        const others = (usersList || []).filter((u) => u.id !== user?.id);
+        sel.innerHTML = others.length
+          ? others.map((u) => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(u.role)})</option>`).join('')
+          : '<option value="">No other active users</option>';
+      };
+      if (directoryUsersCache) populateRingSel(directoryUsersCache);
+      else if (user) {
+        apiFetch('/api/auth/users-directory').then((uRes) => {
+          directoryUsersCache = uRes?.users || [];
+          populateRingSel(directoryUsersCache);
+        }).catch(() => {});
+      }
+      const sendRoomRing = async (callMode) => {
+        const targetId = document.getElementById('room-ring-user')?.value;
+        if (!targetId) { showToast('Select someone to call.', 'error'); return; }
+        try {
+          await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/ring`, {
+            method: 'POST',
+            json: { targetUserId: targetId, callMode },
+          });
+          showToast(`Ringing user (${callMode} call)…`);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      };
+      document.getElementById('room-ring-audio-btn')?.addEventListener('click', () => sendRoomRing('audio'));
+      document.getElementById('room-ring-video-btn')?.addEventListener('click', () => sendRoomRing('video'));
+    }
 
     document.getElementById('room-chat-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -3226,4 +3385,13 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   }
 
   draw();
+
+  if (ticketObj.status !== 'waiting' && meeting.status !== 'ended' && !joinChimePlayed) {
+    joinChimePlayed = true;
+    playZoomChime('join');
+  }
+  if (autoAvPref && ticketObj.status !== 'waiting' && meeting.status !== 'ended') {
+    avPromptDismissed = true;
+    requestMedia(Boolean(autoAvPref.audio), Boolean(autoAvPref.video));
+  }
 }

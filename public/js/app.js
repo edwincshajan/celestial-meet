@@ -1,4 +1,4 @@
-import { apiFetch, esc, initAppSecurityAndViewport, initThemeSystem, renderThemeToggleBtn, setCsrfToken, showToast } from './api.js';
+import { apiFetch, esc, initAppSecurityAndViewport, initThemeSystem, playZoomChime, renderThemeToggleBtn, setCsrfToken, showToast, startZoomRingtone, stopZoomRingtone } from './api.js';
 import { renderIcon, renderLogo } from './components/logo.js';
 import { getPwaStatus, initPwaRuntime, openMobileInstallModal, renderMobileAppPage } from './components/pwaInstall.js';
 import { renderAdminPage } from './pages/admin.js';
@@ -25,6 +25,129 @@ setCsrfToken(bootstrap.csrfToken);
 
 let currentUser = bootstrap.user || null;
 const root = document.getElementById('app-root');
+
+let userCallSocket = null;
+let userCallSocketUserId = null;
+let userCallReconnectTimer = null;
+
+function dismissIncomingCallModal() {
+  stopZoomRingtone();
+  document.getElementById('cm-incoming-call-modal')?.remove();
+}
+
+function formatZoomId(code) {
+  const clean = String(code || '').replace(/[^A-Za-z0-9]/g, '');
+  if (/^\d{9,11}$/.test(clean)) {
+    return `${clean.slice(0, 3)} ${clean.slice(3, 6)} ${clean.slice(6)}`;
+  }
+  return String(code || '—');
+}
+
+function showIncomingCallModal(msg) {
+  if (!currentUser || !msg?.meetingId) return;
+  if (window.location.pathname === `/app/room/${msg.meetingId}`) return;
+  dismissIncomingCallModal();
+  startZoomRingtone();
+
+  const wrap = document.createElement('div');
+  wrap.id = 'cm-incoming-call-modal';
+  wrap.className = 'cm-incoming-call-overlay';
+  const callerInitials = String(msg.callerName || 'Host').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  const isAudioOnly = msg.callMode === 'audio';
+  wrap.innerHTML = `
+    <div class="cm-incoming-call-card" role="dialog" aria-modal="true" aria-label="Incoming Celestial Meet Call">
+      <div class="cm-call-pulse-ring" style="background:${esc(msg.callerAvatarColor || '#155EEF')};">${esc(callerInitials)}</div>
+      <div style="text-align:center;margin-top:12px;">
+        <span class="badge ${isAudioOnly ? 'badge-blue' : 'badge-red'}">${isAudioOnly ? 'INCOMING AUDIO CALL' : 'INCOMING VIDEO CALL'}</span>
+        <h2 style="margin:10px 0 4px;font-size:20px;">${esc(msg.callerName || 'Celestial Meet Host')}</h2>
+        <div style="font-size:13px;color:var(--cm-text-muted);">${esc(msg.title || 'Instant Zoom Meeting')}</div>
+        <div style="margin-top:10px;display:inline-flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--cm-text-soft);">
+          <span class="badge badge-slate">ID: ${esc(formatZoomId(msg.roomCode))}</span>
+          ${msg.passcode ? `<span class="badge badge-slate">Passcode: ${esc(msg.passcode)}</span>` : ''}
+        </div>
+      </div>
+      <div class="cm-incoming-call-actions">
+        <button type="button" class="btn btn-danger" id="cm-call-decline">Decline</button>
+        <button type="button" class="btn btn-secondary" id="cm-call-accept-audio">Accept Audio</button>
+        <button type="button" class="btn btn-primary" id="cm-call-accept-video">Accept Video</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+
+  const autoDismissTimer = setTimeout(() => {
+    dismissIncomingCallModal();
+  }, 40000);
+
+  const respond = async (status, mode) => {
+    clearTimeout(autoDismissTimer);
+    dismissIncomingCallModal();
+    try {
+      await apiFetch(`/api/meetings/${encodeURIComponent(msg.meetingId)}/call-response`, {
+        method: 'POST',
+        json: { status, callerUserId: msg.callerUserId || '' },
+      });
+    } catch { /* ignore */ }
+    if (status === 'accepted') {
+      playZoomChime('attend');
+      if (msg.passcode) {
+        try { sessionStorage.setItem(`cm_room_passcode_${msg.meetingId}`, msg.passcode); } catch { /* ignore */ }
+      }
+      try {
+        sessionStorage.setItem(`cm_auto_av_${msg.meetingId}`, JSON.stringify({
+          audio: true,
+          video: mode === 'video',
+          skipMuteOnEntry: true,
+        }));
+      } catch { /* ignore */ }
+      navigate(`/app/room/${encodeURIComponent(msg.meetingId)}`);
+    }
+  };
+
+  document.getElementById('cm-call-decline')?.addEventListener('click', () => respond('declined', 'audio'));
+  document.getElementById('cm-call-accept-audio')?.addEventListener('click', () => respond('accepted', 'audio'));
+  document.getElementById('cm-call-accept-video')?.addEventListener('click', () => respond('accepted', 'video'));
+}
+
+function syncUserCallSocket() {
+  if (!currentUser?.id) {
+    if (userCallReconnectTimer) { clearTimeout(userCallReconnectTimer); userCallReconnectTimer = null; }
+    if (userCallSocket) { try { userCallSocket.close(); } catch { /* ignore */ } userCallSocket = null; }
+    userCallSocketUserId = null;
+    dismissIncomingCallModal();
+    return;
+  }
+  if (userCallSocket && userCallSocketUserId === currentUser.id && (userCallSocket.readyState === WebSocket.OPEN || userCallSocket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  if (userCallSocket) { try { userCallSocket.close(); } catch { /* ignore */ } userCallSocket = null; }
+  userCallSocketUserId = currentUser.id;
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${window.location.host}/ws/suite?topic=${encodeURIComponent(`user:${currentUser.id}`)}`);
+  userCallSocket = ws;
+
+  ws.addEventListener('message', (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'incoming_call') {
+        showIncomingCallModal(msg);
+      } else if (msg.type === 'call_response' && msg.userId !== currentUser?.id) {
+        const label = msg.status === 'accepted' ? 'accepted your call and is joining...' : msg.status === 'declined' ? 'declined the call.' : 'is busy right now.';
+        showToast(`${msg.userName || 'Participant'} ${label}`, msg.status === 'declined' ? 'error' : 'info');
+      }
+    } catch { /* ignore */ }
+  });
+
+  ws.addEventListener('close', () => {
+    if (userCallSocket === ws) userCallSocket = null;
+    if (currentUser?.id && !userCallReconnectTimer) {
+      userCallReconnectTimer = setTimeout(() => {
+        userCallReconnectTimer = null;
+        syncUserCallSocket();
+      }, 3500);
+    }
+  });
+}
 
 const PRIMARY_NAV = [
   { path: '/app', label: 'Home', icon: 'dashboard' },
@@ -61,6 +184,7 @@ function renderAvatarContent(u) {
 
 function setUser(u) {
   currentUser = u;
+  syncUserCallSocket();
   document.querySelectorAll('.topbar-avatar').forEach((el) => {
     if (!u) return;
     el.style.background = u.avatar_color || '#155EEF';
@@ -356,4 +480,5 @@ window.addEventListener('offline', () => { const s = document.getElementById('of
 initThemeSystem();
 initAppSecurityAndViewport();
 initPwaRuntime();
+syncUserCallSocket();
 renderRoute();

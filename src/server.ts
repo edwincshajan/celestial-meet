@@ -194,7 +194,15 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
         }
 
         if (await handleAuthRoutes(req, res, url, db, config)) return;
-        if (await handleMeetingsRoutes(req, res, url, db, config, (mId, ev) => signalingHub.broadcastToMeeting(mId, ev))) return;
+        if (await handleMeetingsRoutes(
+        req,
+        res,
+        url,
+        db,
+        config,
+        (mId, ev) => signalingHub.broadcastToMeeting(mId, ev),
+        (topic, ev) => signalingHub.broadcastToTopic(topic, ev)
+      )) return;
         if (await handleAttendanceRoutes(req, res, url, db, (mId, ev) => signalingHub.broadcastToMeeting(mId, ev))) return;
         if (await handleRecordingsRoutes(req, res, url, db, storage)) return;
         if (await handleExamsRoutes(req, res, url, db)) return;
