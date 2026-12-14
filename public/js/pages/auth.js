@@ -47,7 +47,18 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
   try {
     providers = await apiFetch('/api/auth/providers');
   } catch { /* fallback to defaults */ }
-  let adminQuickExpanded = providers.adminLoginConfig?.showEasyRoleLogins !== false;
+
+  let adminDirectoryUsers = [];
+  if (activeUser?.role === 'admin') {
+    try {
+      const ov = await apiFetch('/api/admin/overview');
+      if (Array.isArray(ov?.users)) {
+        adminDirectoryUsers = ov.users
+          .filter((u) => Number(u.is_active) === 1 && u.email)
+          .map((u) => ({ email: String(u.email).toLowerCase(), name: u.name, role: u.role, fromDirectory: true }));
+      }
+    } catch { /* ignore */ }
+  }
 
   const GOOGLE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.52 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.28 1.48-1.12 2.74-2.39 3.58v3h3.87c2.26-2.08 3.57-5.15 3.57-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.94-2.91l-3.87-3c-1.08.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.28v3.09C3.25 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.28A7.12 7.12 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.63H1.28A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.28 5.37l3.99-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.25 2.7 1.28 6.63l3.99 3.09c.95-2.85 3.6-4.97 6.73-4.97z"/></svg>`;
   const APPLE_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/></svg>`;
@@ -151,8 +162,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     const isAdminMode = activeMode === 'admin';
     const isSignIn = activeMode === 'signin' || isAdminMode;
     const showAdminSwitch = providers.adminLoginConfig?.showLoginToggle !== false;
-    const savedEmailsAllowed = providers.adminLoginConfig?.showEasyRoleLogins !== false;
-    const showSavedPopup = isAdminMode && savedEmailsAllowed && adminQuickExpanded;
+    const showSavedPopup = isAdminMode && (providers.adminLoginConfig?.showEasyRoleLogins !== false);
     root.innerHTML = `
       <header class="landing-header auth-top-header">
         <div class="landing-header-inner">
@@ -195,32 +205,12 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                 ` : '<span></span>'}
                 ${renderThemeToggleBtn()}
               </div>
-              ${isAdminMode ? `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;border-radius:14px;background:var(--cm-bg);border:1px solid var(--cm-border);">
-                  <span style="font-size:12.5px;font-weight:700;color:var(--cm-text);">Admin Easy Login</span>
-                  <div style="display:flex;align-items:center;gap:8px;">
-                    ${savedEmailsAllowed ? `
-                      <button type="button" class="cm-mini-toggle ${adminQuickExpanded ? 'is-on' : ''}" id="admin-easy-panel-toggle" role="switch" aria-checked="${adminQuickExpanded ? 'true' : 'false'}" title="Auto-suggest saved admin emails while typing">
-                        <span class="cm-mini-toggle-lbl">Saved Emails</span>
-                        <span class="cm-switch-track"><span class="cm-switch-thumb"></span></span>
-                      </button>
-                    ` : ''}
-                    <button type="button" class="btn btn-ghost btn-sm" id="admin-back-member" style="padding:4px 8px;font-size:12px;">Member</button>
-                  </div>
-                </div>
-              ` : `
-                <div class="auth-segmented" role="tablist" aria-label="Authentication mode" style="border-radius:999px;padding:4px;">
-                  <button type="button" role="tab" aria-selected="${isSignIn}" class="auth-seg-btn ${isSignIn ? 'active' : ''}" id="tab-signin" style="border-radius:999px;">Sign In</button>
-                  <button type="button" role="tab" aria-selected="${!isSignIn}" class="auth-seg-btn ${!isSignIn ? 'active' : ''}" id="tab-register" style="border-radius:999px;">Sign Up</button>
-                </div>
-              `}
-
               <div class="cm-auth-header">
                 <span class="badge ${isAdminMode ? 'badge-red' : 'badge-blue'}" style="margin-bottom:10px;font-size:10.5px;">${isAdminMode ? 'ADMIN PANEL LOGIN' : isSignIn ? 'WORKSPACE SIGN IN' : 'NEW ACCOUNT'}</span>
                 <h1>${isAdminMode ? 'Admin Console Sign In' : isSignIn ? 'Welcome back' : 'Create your account'}</h1>
                 <p>
                   ${isAdminMode
-                    ? (showSavedPopup ? 'Type or tap Email Address to pop up your saved admin email; browser password autofill completes saved credentials.' : 'Sign in with your administrator email and password.')
+                    ? (showSavedPopup ? 'Type or tap Email Address to pop up saved emails; browser password autofill completes saved credentials.' : 'Sign in with your administrator email and password.')
                     : isSignIn
                       ? 'Enter your credentials to enter Celestial Meet'
                       : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin-top">Sign In</button>`}
@@ -335,11 +325,6 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     document.getElementById('switch-to-signin-top')?.addEventListener('click', () => switchMode('signin'));
     document.getElementById('auth-admin-toggle')?.addEventListener('click', () => switchMode(isAdminMode ? 'signin' : 'admin'));
     root.querySelector('[data-mob-admin-toggle]')?.addEventListener('click', () => switchMode(isAdminMode ? 'signin' : 'admin'));
-    document.getElementById('admin-back-member')?.addEventListener('click', () => switchMode('signin'));
-    document.getElementById('admin-easy-panel-toggle')?.addEventListener('click', () => {
-      adminQuickExpanded = !adminQuickExpanded;
-      draw();
-    });
 
     const emailInp = document.getElementById('auth-email');
     const pwInp = document.getElementById('auth-password');
@@ -356,35 +341,62 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
       } catch { /* ignore unsupported mediation */ }
     };
 
+    const getMergedAdminSuggestions = () => {
+      const seen = new Set();
+      const merged = [];
+      for (const item of [...adminDirectoryUsers, ...loadSavedAdminEmails()]) {
+        if (!item?.email || seen.has(item.email)) continue;
+        seen.add(item.email);
+        merged.push(item);
+      }
+      return merged;
+    };
+
     const renderEmailSuggestions = () => {
       if (!suggestMenu || !emailInp || !showSavedPopup) return;
       const q = emailInp.value.trim().toLowerCase();
-      const saved = loadSavedAdminEmails().filter((item) => !q || item.email.includes(q) || (item.name || '').toLowerCase().includes(q));
+      const saved = getMergedAdminSuggestions().filter((item) => {
+        if (!q) return true;
+        return item.email.includes(q)
+          || (item.name || '').toLowerCase().includes(q)
+          || (item.role || '').toLowerCase().includes(q);
+      });
       if (saved.length === 0) {
         suggestMenu.innerHTML = `
           <div style="padding:10px 12px;font-size:12px;color:var(--cm-text-muted);">
-            No saved admin emails on this device yet. Sign in once as Admin to save email &amp; enable browser password autofill.
+            No matching saved emails on this device yet. Sign in once as Admin to save email &amp; enable browser password autofill.
           </div>
         `;
       } else {
         suggestMenu.innerHTML = saved.map((item) => `
           <div class="mail-autocomplete-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-            <button type="button" data-pick-admin-email="${esc(item.email)}" style="flex:1;min-width:0;text-align:left;background:none;border:none;color:inherit;cursor:pointer;padding:2px 0;">
+            <button type="button" data-pick-admin-email="${esc(item.email)}" data-pick-dir="${item.fromDirectory ? '1' : '0'}" style="flex:1;min-width:0;text-align:left;background:none;border:none;color:inherit;cursor:pointer;padding:2px 0;">
               <strong style="display:block;font-size:13px;">${esc(item.email)}</strong>
-              ${item.name ? `<span style="font-size:11.5px;color:var(--cm-text-muted);">${esc(item.name)} · Saved Admin Email</span>` : ''}
+              <span style="font-size:11.5px;color:var(--cm-text-muted);">${item.name ? `${esc(item.name)}${item.role ? ` · ${esc(item.role)}` : ''}` : 'Saved on this device'}</span>
             </button>
-            <button type="button" class="btn btn-ghost btn-sm" data-forget-admin-email="${esc(item.email)}" title="Remove saved email" style="padding:2px 6px;">✕</button>
+            ${item.fromDirectory ? `<span class="badge badge-blue" style="font-size:10px;">Switch</span>` : `<button type="button" class="btn btn-ghost btn-sm" data-forget-admin-email="${esc(item.email)}" title="Remove saved email" style="padding:2px 6px;">✕</button>`}
           </div>
         `).join('');
       }
       suggestMenu.hidden = false;
 
       suggestMenu.querySelectorAll('[data-pick-admin-email]').forEach((btn) => {
-        btn.addEventListener('mousedown', (ev) => {
+        btn.addEventListener('mousedown', async (ev) => {
           ev.preventDefault();
           const chosen = btn.getAttribute('data-pick-admin-email') || '';
+          const isDir = btn.getAttribute('data-pick-dir') === '1' && activeUser?.role === 'admin';
           emailInp.value = chosen;
           suggestMenu.hidden = true;
+          if (isDir) {
+            try {
+              const res = await apiFetch('/api/admin/switch-user', { method: 'POST', json: { email: chosen } });
+              setCsrfToken(res.csrfToken);
+              setUser(res.user);
+              showToast(`Signed in as ${res.user.name} (${res.user.role})`);
+              navigate(res.user.role === 'admin' ? '/app/admin' : '/app');
+              return;
+            } catch { /* fall through to credential autofill */ }
+          }
           tryBrowserCredentialAutofill().finally(() => {
             if (pwInp && !pwInp.value) pwInp.focus();
           });

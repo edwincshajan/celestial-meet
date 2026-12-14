@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { persistEnvUpdates, type AppConfig } from '../config/env.ts';
-import { recordAuditEvent, requireAuth, requireRole } from '../security/auth.ts';
-import { HttpError, optionalBool, optionalString, requireEnum } from '../security/validate.ts';
+import { createSession, recordAuditEvent, requireAuth, requireRole, setSessionCookie } from '../security/auth.ts';
+import { HttpError, optionalBool, optionalString, requireEnum, requireString } from '../security/validate.ts';
 import type { PrivateObjectStorage } from '../storage/objectStorage.ts';
 import { getClientIp, readJsonBody, sendJson } from './httpUtils.ts';
 import { getOAuthProvidersStatus, getRequestOrigin } from './authRoutes.ts';
@@ -256,6 +256,52 @@ export async function handleAdminRoutes(
     });
 
     sendJson(res, 200, { ok: true, oauth });
+    return true;
+  }
+
+  // Admin-only role/view switcher (requires active authenticated admin session + CSRF)
+  if (path === '/api/admin/switch-user' && method === 'POST') {
+    const session = requireAuth(db, req);
+    requireRole(session, ['admin']);
+    const body = await readJsonBody(req);
+    const email = requireString(body.email, 'email', { min: 3, max: 160 }).toLowerCase();
+
+    const target = db.prepare(`
+      SELECT id, email, name, role, department, avatar_color, avatar_url, is_active
+      FROM users WHERE LOWER(email) = ?
+    `).get(email) as {
+      id: string;
+      email: string;
+      name: string;
+      role: string;
+      department: string;
+      avatar_color: string;
+      avatar_url: string;
+      is_active: number;
+    } | undefined;
+
+    if (!target || !target.is_active) {
+      throw new HttpError(404, 'USER_NOT_FOUND', 'Target user account not found or disabled.');
+    }
+
+    db.prepare('DELETE FROM sessions WHERE id = ?').run(session.id);
+    const nextSess = createSession(db, target.id, req);
+    setSessionCookie(res, nextSess.sessionToken, config.isProd);
+
+    recordAuditEvent(db, {
+      actorUserId: session.user_id,
+      entityType: 'user',
+      entityId: target.id,
+      eventType: 'admin_switch_user',
+      severity: 'warning',
+      details: { targetEmail: target.email, targetRole: target.role },
+      ipAddress: getClientIp(req),
+    });
+
+    sendJson(res, 200, {
+      user: target,
+      csrfToken: nextSess.csrfToken,
+    });
     return true;
   }
 

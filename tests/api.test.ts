@@ -865,5 +865,25 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     assert.equal(provAfter.status, 200);
     assert.equal(provAfter.data.adminLoginConfig.showLoginToggle, false);
     assert.equal(provAfter.data.adminLoginConfig.showEasyRoleLogins, true);
+
+    // Admin-only /api/admin/switch-user switches into learner safely; learner cannot call it (403)
+    const swRes = await reqJson('/api/admin/switch-user', {
+      method: 'POST',
+      cookie: adminCookie,
+      csrf: adminCsrf,
+      json: { email: 'learner@celestialmeet.edu' },
+    });
+    assert.equal(swRes.status, 200);
+    assert.equal(swRes.data.user.role, 'learner');
+    const switchedCookie = extractSessionCookie(swRes.setCookie);
+    const switchedCsrf = swRes.data.csrfToken;
+
+    const blockedSw = await reqJson('/api/admin/switch-user', {
+      method: 'POST',
+      cookie: switchedCookie,
+      csrf: switchedCsrf,
+      json: { email: 'admin@celestialmeet.edu' },
+    });
+    assert.equal(blockedSw.status, 403);
   });
 });
