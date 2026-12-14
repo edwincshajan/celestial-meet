@@ -14,13 +14,13 @@ function loadSavedAdminEmails() {
   }
 }
 
-function saveAdminEmailEntry(email, name = '') {
+function saveAdminEmailEntry(email, name = '', role = '') {
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail) return;
   const list = loadSavedAdminEmails().filter((x) => x.email !== cleanEmail);
-  list.unshift({ email: cleanEmail, name: String(name || '').trim(), lastUsedAt: Date.now() });
+  list.unshift({ email: cleanEmail, name: String(name || '').trim(), role: String(role || '').trim(), lastUsedAt: Date.now() });
   try {
-    localStorage.setItem(SAVED_ADMIN_EMAILS_KEY, JSON.stringify(list.slice(0, 8)));
+    localStorage.setItem(SAVED_ADMIN_EMAILS_KEY, JSON.stringify(list.slice(0, 12)));
   } catch { /* ignore storage quota */ }
 }
 
@@ -454,22 +454,16 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
 
     async function doLogin(email, password, customDest = null) {
       const data = await apiFetch('/api/auth/login', { method: 'POST', json: { email, password } });
-      if (isAdminMode && !customDest && data.user.role !== 'admin') {
-        try { await apiFetch('/api/auth/logout', { method: 'POST', json: {} }); } catch { /* ignore */ }
-        throw new Error('Administrator account required for Admin Console Sign In.');
-      }
-      if (data.user.role === 'admin') {
-        saveAdminEmailEntry(data.user.email, data.user.name);
-        if (window.PasswordCredential && navigator.credentials?.store) {
-          try {
-            await navigator.credentials.store(new window.PasswordCredential({ id: data.user.email, name: data.user.name, password }));
-          } catch { /* ignore if user declined credential prompt */ }
-        }
+      saveAdminEmailEntry(data.user.email, data.user.name, data.user.role);
+      if (window.PasswordCredential && navigator.credentials?.store) {
+        try {
+          await navigator.credentials.store(new window.PasswordCredential({ id: data.user.email, name: data.user.name, password }));
+        } catch { /* ignore if user declined credential prompt */ }
       }
       setCsrfToken(data.csrfToken);
       setUser(data.user);
       showToast(`Signed in as ${data.user.name} (${data.user.role})`);
-      const fallback = isAdminMode ? '/app/admin' : '/app';
+      const fallback = (isAdminMode && data.user.role === 'admin') ? '/app/admin' : '/app';
       navigate(customDest || (nextPath.startsWith('/app') || nextPath.startsWith('/join/') ? nextPath : fallback));
     }
 
@@ -489,6 +483,12 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
             method: 'POST',
             json: { name, email, password, role, department },
           });
+          saveAdminEmailEntry(data.user.email, data.user.name, data.user.role);
+          if (window.PasswordCredential && navigator.credentials?.store) {
+            try {
+              await navigator.credentials.store(new window.PasswordCredential({ id: data.user.email, name: data.user.name, password }));
+            } catch { /* ignore */ }
+          }
           setCsrfToken(data.csrfToken);
           setUser(data.user);
           showToast(`Welcome to Celestial Meet, ${data.user.name}!`);
