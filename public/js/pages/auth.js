@@ -38,6 +38,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
   const nextPath = query.get('next') || '/app';
   const oauthError = query.get('oauth_error') || '';
   let activeMode = mode; // 'signin' | 'register' | 'admin'
+  let selectedRegisterRole = 'learner';
   let providers = {
     google: { configured: false, missingEnvVars: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'], redirectUri: `${window.location.origin}/api/auth/oauth/google/callback` },
     apple: { configured: false, missingEnvVars: ['APPLE_CLIENT_ID', 'APPLE_TEAM_ID', 'APPLE_KEY_ID', 'APPLE_PRIVATE_KEY'], redirectUri: `${window.location.origin}/api/auth/oauth/apple/callback` },
@@ -226,14 +227,22 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                     <input id="auth-name" class="cm-pill-input" type="text" required minlength="2" autocomplete="name" placeholder="Jordan Taylor" />
                   </div>
                   <div class="form-row">
-                    <div class="field">
-                      <label for="auth-role" style="padding-left:6px;">Account Role</label>
-                      <div class="cm-select-wrap">
-                        <select id="auth-role" class="cm-pill-input cm-pill-select">
-                          <option value="learner">Learner</option>
-                          <option value="instructor">Instructor</option>
-                        </select>
-                        <svg class="cm-select-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                    <div class="field" style="position:relative;">
+                      <label for="auth-role-btn" style="padding-left:6px;">Account Role</label>
+                      <input type="hidden" id="auth-role" value="${esc(selectedRegisterRole)}" />
+                      <button type="button" id="auth-role-btn" class="cm-pill-input cm-pill-select" aria-haspopup="listbox" aria-expanded="false">
+                        <span id="auth-role-label">${selectedRegisterRole === 'instructor' ? 'Instructor' : 'Learner'}</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--cm-text-muted);flex-shrink:0;" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                      </button>
+                      <div id="auth-role-menu" class="mail-autocomplete-menu" role="listbox" hidden style="top:100%;left:0;right:0;margin-top:4px;z-index:45;">
+                        <button type="button" class="mail-autocomplete-item" role="option" data-role-opt="learner" aria-selected="${selectedRegisterRole === 'learner' ? 'true' : 'false'}">
+                          <strong>Learner</strong>
+                          <span style="font-size:11.5px;color:var(--cm-text-muted);margin-left:auto;">Student</span>
+                        </button>
+                        <button type="button" class="mail-autocomplete-item" role="option" data-role-opt="instructor" aria-selected="${selectedRegisterRole === 'instructor' ? 'true' : 'false'}">
+                          <strong>Instructor</strong>
+                          <span style="font-size:11.5px;color:var(--cm-text-muted);margin-left:auto;">Host / Faculty</span>
+                        </button>
                       </div>
                     </div>
                     <div class="field">
@@ -328,6 +337,38 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
     document.getElementById('switch-to-signin-top')?.addEventListener('click', () => switchMode('signin'));
     document.getElementById('auth-admin-toggle')?.addEventListener('click', () => switchMode(isAdminMode ? 'signin' : 'admin'));
     root.querySelector('[data-mob-admin-toggle]')?.addEventListener('click', () => switchMode(isAdminMode ? 'signin' : 'admin'));
+
+    const roleBtn = document.getElementById('auth-role-btn');
+    const roleMenu = document.getElementById('auth-role-menu');
+    const roleInput = document.getElementById('auth-role');
+    const roleLabel = document.getElementById('auth-role-label');
+    if (roleBtn && roleMenu && roleInput && roleLabel) {
+      roleBtn.addEventListener('click', () => {
+        const nextOpen = roleMenu.hidden;
+        roleMenu.hidden = !nextOpen;
+        roleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+      });
+      roleBtn.addEventListener('blur', () => {
+        setTimeout(() => {
+          roleMenu.hidden = true;
+          roleBtn.setAttribute('aria-expanded', 'false');
+        }, 150);
+      });
+      roleMenu.querySelectorAll('[data-role-opt]').forEach((opt) => {
+        opt.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          const val = opt.getAttribute('data-role-opt') === 'instructor' ? 'instructor' : 'learner';
+          selectedRegisterRole = val;
+          roleInput.value = val;
+          roleLabel.textContent = val === 'instructor' ? 'Instructor' : 'Learner';
+          roleMenu.querySelectorAll('[data-role-opt]').forEach((b) => {
+            b.setAttribute('aria-selected', b.getAttribute('data-role-opt') === val ? 'true' : 'false');
+          });
+          roleMenu.hidden = true;
+          roleBtn.setAttribute('aria-expanded', 'false');
+        });
+      });
+    }
 
     const emailInp = document.getElementById('auth-email');
     const pwInp = document.getElementById('auth-password');

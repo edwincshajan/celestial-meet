@@ -1,4 +1,4 @@
-const CACHE_NAME = 'celestial-meet-static-v38';
+const CACHE_NAME = 'celestial-meet-static-v39';
 const PRECACHE_ASSETS = [
   '/styles.css',
   '/manifest.webmanifest',
