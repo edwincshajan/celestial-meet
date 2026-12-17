@@ -228,10 +228,13 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                   <div class="form-row">
                     <div class="field">
                       <label for="auth-role" style="padding-left:6px;">Account Role</label>
-                      <select id="auth-role" class="select" style="height:46px;line-height:44px;border-radius:999px;border:1.5px solid var(--cm-border-strong);padding:0 16px;">
-                        <option value="learner">Learner</option>
-                        <option value="instructor">Instructor</option>
-                      </select>
+                      <div class="cm-select-wrap">
+                        <select id="auth-role" class="cm-pill-input cm-pill-select">
+                          <option value="learner">Learner</option>
+                          <option value="instructor">Instructor</option>
+                        </select>
+                        <svg class="cm-select-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                      </div>
                     </div>
                     <div class="field">
                       <label for="auth-dept" style="padding-left:6px;">Department</label>
