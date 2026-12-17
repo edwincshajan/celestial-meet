@@ -436,4 +436,16 @@ export function renderProfilePage(container, ctx) {
   }
 
   draw();
+
+  const onExternalThemeChange = () => {
+    const themeRow = document.getElementById('prof-theme-row');
+    if (!themeRow) return;
+    draw();
+  };
+  window.addEventListener('cm:themechange', onExternalThemeChange);
+  const prevUnmount = window.__cmPageUnmount;
+  window.__cmPageUnmount = () => {
+    window.removeEventListener('cm:themechange', onExternalThemeChange);
+    if (typeof prevUnmount === 'function') prevUnmount();
+  };
 }

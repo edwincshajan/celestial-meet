@@ -1097,7 +1097,7 @@ export async function renderMailPage(container, ctx) {
             <button type="button" class="btn btn-secondary btn-sm cm-pill-btn" id="mail-refresh-btn">Refresh</button>
             ${embeddedInHub ? '' : `<button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-chat">Team Chat</button>`}
             <button type="button" class="btn btn-secondary btn-sm cm-pill-btn mail-hide-sm" id="mail-goto-cal">Calendar</button>
-            <button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="mail-open-compose">+ Compose</button>
+            <button type="button" class="btn btn-primary btn-sm cm-pill-btn cm-mob-only-btn" id="mail-open-compose">+ Compose</button>
           </div>
         </header>
 
@@ -1208,8 +1208,7 @@ export async function renderMailPage(container, ctx) {
             ` : !activeMsg ? `
               <div class="empty-state" style="margin:auto;border:none;max-width:420px;">
                 <strong style="font-size:17px;">${visible.length === 0 ? `Your ${box} is empty` : 'Select a message to read'}</strong>
-                <p style="margin:8px 0 16px;font-size:13.5px;">Click Compose to send direct academic mail to any learner, instructor, or administrator.</p>
-                <button type="button" class="btn btn-primary cm-pill-btn" id="mail-empty-compose">+ Compose Mail</button>
+                <p style="margin:8px 0 0;font-size:13.5px;">Select a message from the left list or use + Compose Mail to send direct academic mail.</p>
               </div>
             ` : `
               <div class="mail-reader-head">
@@ -1328,7 +1327,9 @@ export async function renderMailPage(container, ctx) {
         });
       };
 
-      toInput.addEventListener('focus', renderMenu);
+      toInput.addEventListener('focus', () => {
+        if (toInput.value.trim()) renderMenu();
+      });
       toInput.addEventListener('input', () => {
         activeIdx = 0;
         renderMenu();
@@ -1623,7 +1624,28 @@ export async function renderVideosPage(container, ctx) {
 
       <section class="card">
         <h2 style="margin:0 0 12px;font-size:17px;">Channel Library (${recData.recordings.length + clipsData.clips.length} videos)</h2>
-        ${recData.recordings.length + clipsData.clips.length === 0 ? `<div class="empty-state">Record a meeting or upload a clip to populate channels.</div>` : `
+        ${isStaff ? `
+          <form id="upload-clip-form" class="form-grid" style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--cm-border);">
+            <div class="form-row">
+              <div class="field">
+                <label for="clp-title">Clip / Video Title</label>
+                <input id="clp-title" class="input" required placeholder="e.g. Week 4 Algorithm Walkthrough" />
+              </div>
+              <div class="field">
+                <label for="clp-channel">Channel (Optional)</label>
+                <select id="clp-channel" class="select">
+                  <option value="">General Clips</option>
+                  ${chanData.channels.map((ch) => `<option value="${esc(ch.id)}">${esc(ch.name)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <input id="clp-file" type="file" accept="video/*" required style="font-size:12.5px;flex:1;min-width:180px;" />
+              <button type="submit" class="btn btn-primary btn-sm">+ Upload Video Clip</button>
+            </div>
+          </form>
+        ` : ''}
+        ${recData.recordings.length + clipsData.clips.length === 0 ? `<div class="empty-state">Record a meeting or upload a clip above to populate channels.</div>` : `
           <div class="list-stack">
             ${recData.recordings.filter((r) => r.status === 'ready').map((r) => `
               <div class="list-row">
@@ -1632,9 +1654,15 @@ export async function renderVideosPage(container, ctx) {
               </div>
             `).join('')}
             ${clipsData.clips.map((c) => `
-              <div class="list-row">
-                <div><span class="badge badge-blue">Clip</span> <strong>${esc(c.title)}</strong></div>
-                <span style="font-size:12px;color:var(--cm-text-muted);">${formatBytes(c.size_bytes)}</span>
+              <div class="list-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div><span class="badge badge-blue">${esc(c.channel_name || 'Clip')}</span> <strong>${esc(c.title)}</strong></div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:12px;color:var(--cm-text-muted);">${formatBytes(c.size_bytes)}</span>
+                    ${isStaff || c.created_by === user.id ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);padding:2px 6px;" data-del-clip="${esc(c.id)}">Delete</button>` : ''}
+                  </div>
+                </div>
+                <video controls preload="metadata" style="width:100%;max-height:220px;border-radius:10px;background:#0B0B0F;" src="/api/clips/${encodeURIComponent(c.id)}/stream"></video>
               </div>
             `).join('')}
           </div>
@@ -1656,12 +1684,55 @@ export async function renderVideosPage(container, ctx) {
       showToast(err.message, 'error');
     }
   });
+
+  document.getElementById('upload-clip-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = document.getElementById('clp-file')?.files?.[0];
+    const title = document.getElementById('clp-title')?.value?.trim();
+    const channelId = document.getElementById('clp-channel')?.value || '';
+    if (!file || !title) return;
+    try {
+      showToast('Uploading video clip…');
+      const qs = new URLSearchParams({ title });
+      if (channelId) qs.set('channelId', channelId);
+      await apiFetch(`/api/clips?${qs.toString()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'video/webm' },
+        body: file,
+      });
+      showToast('Video clip uploaded!');
+      renderVideosPage(container, ctx);
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+
+  container.querySelectorAll('[data-del-clip]').forEach((b) => {
+    b.addEventListener('click', async () => {
+      try {
+        await apiFetch(`/api/clips/${encodeURIComponent(b.getAttribute('data-del-clip'))}`, { method: 'DELETE' });
+        showToast('Clip deleted.');
+        renderVideosPage(container, ctx);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+  });
 }
 
 // 6. VISITOR MANAGEMENT
 export async function renderVisitorsPage(container, ctx) {
-  const { user } = ctx;
+  const { user, navigate } = ctx;
   const isStaff = user.role === 'instructor' || user.role === 'admin';
+  if (!isStaff) {
+    container.innerHTML = `
+      <div class="card-soft-red" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div><strong>Access Restricted:</strong> Instructor or Administrator permissions required to view Visitor Management.</div>
+        <button type="button" class="btn btn-primary btn-sm" id="vis-back-dash">Return to Home</button>
+      </div>`;
+    document.getElementById('vis-back-dash')?.addEventListener('click', () => navigate('/app'));
+    return;
+  }
   const [visData, roomsData] = await Promise.all([apiFetch('/api/visitors'), apiFetch('/api/rooms')]);
 
   container.innerHTML = `

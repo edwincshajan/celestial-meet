@@ -135,14 +135,22 @@ export async function renderExamsPage(container, ctx) {
   const initialCode = query.get('code') || '';
 
   async function openExamDetail(examId) {
-    selectedExamDetail = await apiFetch(`/api/exams/${encodeURIComponent(examId)}`);
-    selectedAttemptReview = null;
-    draw();
+    try {
+      selectedExamDetail = await apiFetch(`/api/exams/${encodeURIComponent(examId)}`);
+      selectedAttemptReview = null;
+      draw();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   }
 
   async function openAttemptReview(attemptId) {
-    selectedAttemptReview = await apiFetch(`/api/attempts/${encodeURIComponent(attemptId)}`);
-    draw();
+    try {
+      selectedAttemptReview = await apiFetch(`/api/attempts/${encodeURIComponent(attemptId)}`);
+      draw();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   }
 
   function closeCreateModal() {
@@ -372,29 +380,56 @@ export async function renderExamsPage(container, ctx) {
       });
 
       backdrop.querySelector('#ex-sheet-paste-btn')?.addEventListener('click', () => {
-        const raw = window.prompt('Paste questions (numbered "1. Question\\nA) ...\\nAnswer: B" or Google Sheet tab-separated rows):');
-        if (!raw) return;
-        const st = captureFormState();
-        syncRowsFromDom();
-        const imported = parseQuestionsFromText(raw);
-        if (imported.length === 0) {
-          showToast('Could not parse pasted text. Format: Question [Tab] OptA [Tab] OptB [Tab] OptC [Tab] OptD [Tab] A [Tab] Marks', 'error');
-          return;
-        }
-        const formatted = imported.map((q) => ({
-          type: q.type === 'multiple_choice' ? 'multiple_choice' : 'short_answer',
-          prompt: q.prompt,
-          optA: q.options[0] || '',
-          optB: q.options[1] || '',
-          optC: q.options[2] || '',
-          optD: q.options[3] || '',
-          correctIdx: Number(q.correctAnswer ?? 0),
-          points: Number(q.points || 5),
-        }));
-        const nonEmptyExisting = sheetRows.filter((r) => r.prompt.trim());
-        sheetRows = [...nonEmptyExisting, ...formatted];
-        showToast(`Added ${formatted.length} question row(s).`);
-        renderModal(st);
+        document.getElementById('ex-paste-submodal')?.remove();
+        const pasteDlg = document.createElement('div');
+        pasteDlg.id = 'ex-paste-submodal';
+        pasteDlg.className = 'modal-backdrop';
+        pasteDlg.style.zIndex = '110';
+        pasteDlg.innerHTML = `
+          <div class="modal-card" style="max-width:580px;" role="dialog" aria-modal="true" aria-labelledby="ex-paste-title">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <h3 id="ex-paste-title" style="margin:0;font-size:18px;">Paste Questions or Google Sheet Rows</h3>
+              <button type="button" class="btn btn-ghost btn-sm" id="ex-paste-close">✕</button>
+            </div>
+            <p style="margin:0 0 10px;font-size:12.5px;color:var(--cm-text-muted);">
+              Paste tab-separated spreadsheet rows (<code>Question [Tab] OptA [Tab] OptB [Tab] OptC [Tab] OptD [Tab] A [Tab] Marks</code>) or numbered text questions (<code>1. Question</code> / <code>A) ...</code> / <code>Answer: B</code>).
+            </p>
+            <textarea id="ex-paste-area" class="textarea" style="min-height:170px;font-family:var(--cm-mono);font-size:12.5px;" placeholder="1. Which protocol provides reliable ordered delivery?&#10;A) UDP&#10;B) TCP&#10;C) ICMP&#10;Answer: B"></textarea>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="ex-paste-cancel">Cancel</button>
+              <button type="button" class="btn btn-primary btn-sm" id="ex-paste-apply">Import Questions</button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(pasteDlg);
+        pasteDlg.querySelector('#ex-paste-close')?.addEventListener('click', () => pasteDlg.remove());
+        pasteDlg.querySelector('#ex-paste-cancel')?.addEventListener('click', () => pasteDlg.remove());
+        pasteDlg.querySelector('#ex-paste-apply')?.addEventListener('click', () => {
+          const raw = pasteDlg.querySelector('#ex-paste-area')?.value || '';
+          pasteDlg.remove();
+          if (!raw.trim()) return;
+          const st = captureFormState();
+          syncRowsFromDom();
+          const imported = parseQuestionsFromText(raw);
+          if (imported.length === 0) {
+            showToast('Could not parse pasted text. Format: Question [Tab] OptA [Tab] OptB [Tab] OptC [Tab] OptD [Tab] A [Tab] Marks', 'error');
+            return;
+          }
+          const formatted = imported.map((q) => ({
+            type: q.type === 'multiple_choice' ? 'multiple_choice' : 'short_answer',
+            prompt: q.prompt,
+            optA: q.options[0] || '',
+            optB: q.options[1] || '',
+            optC: q.options[2] || '',
+            optD: q.options[3] || '',
+            correctIdx: Number(q.correctAnswer ?? 0),
+            points: Number(q.points || 5),
+          }));
+          const nonEmptyExisting = sheetRows.filter((r) => r.prompt.trim());
+          sheetRows = [...nonEmptyExisting, ...formatted];
+          showToast(`Added ${formatted.length} question row(s).`);
+          renderModal(st);
+        });
       });
 
       backdrop.querySelector('#create-exam-form').addEventListener('submit', async (e) => {

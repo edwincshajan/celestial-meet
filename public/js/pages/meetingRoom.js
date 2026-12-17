@@ -1623,18 +1623,32 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     return stream;
   }
 
-  async function startBrowserRecording(mode = isHost ? 'cloud' : 'local') {
+  async function startBrowserRecording(mode = isHost ? 'cloud' : 'local', consentConfirmed = false) {
     recMenuOpen = false;
     if (mediaRecorder && mediaRecorder.state !== 'inactive') return;
     const useCloud = mode === 'cloud' && isHost;
     recCaptureTarget = useCloud ? 'cloud' : 'local';
 
-    if (useCloud && meeting.recording_consent_required) {
-      const ok = window.confirm('Participant Notice: All participants will see a visible red REC banner and consent prompt. Start room recording?');
-      if (!ok) {
-        draw();
-        return;
-      }
+    if (useCloud && meeting.recording_consent_required && !consentConfirmed) {
+      document.getElementById('rec-consent-modal')?.remove();
+      const modal = document.createElement('div');
+      modal.id = 'rec-consent-modal';
+      modal.className = 'zoom-settings-backdrop';
+      modal.innerHTML = `
+        <div class="modal-card" style="max-width:440px;background:#141620;color:#fff;border:1px solid #262A3A;border-radius:18px;" role="dialog" aria-modal="true">
+          <span class="badge badge-red">RECORDING NOTICE</span>
+          <h2 style="margin:10px 0 8px;font-size:19px;color:#fff;">Start Cloud Recording?</h2>
+          <p style="margin:0 0 18px;font-size:13.5px;color:#AEB6C4;">All participants will see a visible red REC banner and consent prompt while recording is active.</p>
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" class="btn btn-dark btn-sm" style="border-color:#303445;" id="rec-consent-cancel">Cancel</button>
+            <button type="button" class="btn btn-danger btn-sm" id="rec-consent-confirm">Start Recording</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      modal.querySelector('#rec-consent-cancel')?.addEventListener('click', () => { modal.remove(); draw(); });
+      modal.querySelector('#rec-consent-confirm')?.addEventListener('click', () => { modal.remove(); startBrowserRecording(mode, true); });
+      return;
     }
     try {
       const captureStream = createRoomRecordingStream();
@@ -3248,14 +3262,22 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
     document.getElementById('retry-upload-btn')?.addEventListener('click', () => { uploadRetryQueue?.(); });
     document.getElementById('host-start-btn')?.addEventListener('click', async () => {
-      await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/start`, { method: 'POST', json: {} });
-      meeting.status = 'live';
-      draw();
+      try {
+        await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/start`, { method: 'POST', json: {} });
+        meeting.status = 'live';
+        draw();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     });
     document.getElementById('host-end-btn')?.addEventListener('click', async () => {
-      await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/end`, { method: 'POST', json: {} });
-      cleanupRoom();
-      navigate(user ? '/app/meetings' : '/');
+      try {
+        await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/end`, { method: 'POST', json: {} });
+        cleanupRoom();
+        navigate(user ? '/app/meetings' : '/');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     });
     document.getElementById('leave-room-btn')?.addEventListener('click', () => {
       cleanupRoom();
@@ -3263,27 +3285,35 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     });
 
     document.getElementById('ack-consent-btn')?.addEventListener('click', async () => {
-      await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/consent`, {
-        method: 'POST',
-        headers: { 'x-participant-ticket': ticketObj.ticket },
-        json: { participantId: ticketObj.participantId, consent: true },
-      });
-      showToast('Recording consent acknowledged.');
+      try {
+        await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/consent`, {
+          method: 'POST',
+          headers: { 'x-participant-ticket': ticketObj.ticket },
+          json: { participantId: ticketObj.participantId, consent: true },
+        });
+        showToast('Recording consent acknowledged.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     });
 
     document.getElementById('create-invite-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const res = await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/invites`, {
-        method: 'POST',
-        json: {
-          label: document.getElementById('inv-label').value,
-          expiresInHours: Number(document.getElementById('inv-hours').value),
-          allowGuests: document.getElementById('inv-guests').checked,
-        },
-      });
-      latestInviteUrl = `${window.location.origin}/join/${res.token}`;
-      showToast('New hashed invite token created.');
-      await refreshRoomData();
+      try {
+        const res = await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/invites`, {
+          method: 'POST',
+          json: {
+            label: document.getElementById('inv-label').value,
+            expiresInHours: Number(document.getElementById('inv-hours').value),
+            allowGuests: document.getElementById('inv-guests').checked,
+          },
+        });
+        latestInviteUrl = `${window.location.origin}/join/${res.token}`;
+        showToast('New hashed invite token created.');
+        await refreshRoomData();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     });
 
     document.getElementById('copy-invite-btn')?.addEventListener('click', () => {
@@ -3293,21 +3323,29 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
     container.querySelectorAll('[data-revoke-inv]').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await apiFetch(`/api/invites/${encodeURIComponent(btn.getAttribute('data-revoke-inv'))}/revoke`, { method: 'POST', json: {} });
-        showToast('Invite token revoked.');
-        await refreshRoomData();
+        try {
+          await apiFetch(`/api/invites/${encodeURIComponent(btn.getAttribute('data-revoke-inv'))}/revoke`, { method: 'POST', json: {} });
+          showToast('Invite token revoked.');
+          await refreshRoomData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       });
     });
 
     container.querySelectorAll('[data-p-act]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const act = btn.getAttribute('data-p-act');
-        await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/participants/${encodeURIComponent(btn.getAttribute('data-p-id'))}/action`, {
-          method: 'POST',
-          json: { action: act },
-        });
-        if (act === 'ask_unmute') showToast('Sent unmute prompt to participant.');
-        await refreshRoomData();
+        try {
+          await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/participants/${encodeURIComponent(btn.getAttribute('data-p-id'))}/action`, {
+            method: 'POST',
+            json: { action: act },
+          });
+          if (act === 'ask_unmute') showToast('Sent unmute prompt to participant.');
+          await refreshRoomData();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       });
     });
 

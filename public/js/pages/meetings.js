@@ -661,9 +661,8 @@ export async function renderMeetingsPage(container, ctx) {
 
       ${isStaff ? `
         <div class="cm-chip-rail cm-chip-wrap" style="margin-bottom:12px;" aria-label="Meeting quick actions">
-          <button type="button" class="cm-chip active-blue" id="hub-quick-new-shortcut">New Meeting</button>
-          <button type="button" class="cm-chip" id="hub-join-meeting">Join with Code</button>
           <button type="button" class="cm-chip" id="hub-schedule-meeting">Schedule Meeting</button>
+          <button type="button" class="cm-chip" id="hub-join-meeting">Join with Code</button>
           <button type="button" class="cm-chip" id="hub-share-room">Share Screen</button>
         </div>
       ` : ''}
@@ -675,7 +674,7 @@ export async function renderMeetingsPage(container, ctx) {
         </button>
         <div class="cm-search-pill">
           <span class="cm-search-pill-icon">${renderIcon('search', 18)}</span>
-          <input id="mtg-search-input" class="cm-pill-input" placeholder="Search classes, room IDs, or hosts…" value="${esc(searchQuery)}" aria-label="Search meetings" />
+          <input id="mtg-search-input" class="cm-pill-input" placeholder="Search title, ID, or host…" value="${esc(searchQuery)}" aria-label="Search meetings" />
           ${searchQuery ? `<button type="button" class="cm-search-clear-btn" id="mtg-search-clear" aria-label="Clear search">✕</button>` : ''}
         </div>
       </div>
@@ -802,8 +801,9 @@ export async function renderMeetingsPage(container, ctx) {
       const el = document.getElementById('mtg-live-clock');
       if (!el) { stopClock(); return; }
       const d = new Date();
-      el.textContent = `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} · Auto-Attendance Active`;
+      el.textContent = `${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} · Auto-Attendance`;
     }, 15_000);
+    window.__cmPageUnmount = stopClock;
 
     document.getElementById('mtg-back-home')?.addEventListener('click', () => { stopClock(); navigate('/app'); });
     document.getElementById('mtg-filters-toggle')?.addEventListener('click', () => {
@@ -827,7 +827,6 @@ export async function renderMeetingsPage(container, ctx) {
     });
 
     document.getElementById('hub-new-meeting')?.addEventListener('click', () => openModal('create'));
-    document.getElementById('hub-quick-new-shortcut')?.addEventListener('click', () => openModal('create'));
     document.getElementById('hub-schedule-meeting')?.addEventListener('click', () => openModal('schedule'));
     document.getElementById('hub-join-meeting')?.addEventListener('click', () => openModal('join'));
     document.getElementById('hub-join-tile-primary')?.addEventListener('click', () => openModal('join'));

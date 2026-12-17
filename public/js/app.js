@@ -342,7 +342,10 @@ function renderAuthenticatedShell(pathname, query) {
   return document.getElementById('main-content');
 }
 
+let activeNavSeq = 0;
+
 async function renderRoute() {
+  const navSeq = ++activeNavSeq;
   if (typeof window.__cmRoomCleanup === 'function') {
     try { window.__cmRoomCleanup(); } catch { /* ignore */ }
     window.__cmRoomCleanup = null;
@@ -459,16 +462,21 @@ async function renderRoute() {
     document.getElementById('nf-pub-home')?.addEventListener('click', () => navigate('/'));
     document.getElementById('nf-pub-auth')?.addEventListener('click', () => navigate(currentUser ? '/app' : '/signin'));
   } catch (err) {
+    if (err?.name === 'AbortError' || navSeq !== activeNavSeq) return;
     console.error(err);
     root.innerHTML = `
       <main id="main-content" style="max-width:540px;margin:60px auto;padding:0 20px;">
         <div class="card-soft-red">
-          <h1 style="margin:0 0 8px;font-size:20px;">Something went wrong</h1>
-          <p style="margin:0 0 14px;">${esc(err.message)}</p>
-          <button type="button" class="btn btn-primary" id="fatal-home">Reload Home</button>
+          <h1 style="margin:0 0 8px;font-size:20px;">Unable to load view</h1>
+          <p style="margin:0 0 14px;">${esc(err?.message || 'A network interruption occurred while loading this page.')}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="fatal-retry">Retry</button>
+            <button type="button" class="btn btn-secondary" id="fatal-home">Return Home</button>
+          </div>
         </div>
       </main>
     `;
+    document.getElementById('fatal-retry')?.addEventListener('click', () => renderRoute());
     document.getElementById('fatal-home')?.addEventListener('click', () => navigate('/'));
   }
 }

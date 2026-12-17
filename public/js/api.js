@@ -121,6 +121,7 @@ export function applyTheme(theme) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', resolved === 'dark' ? '#090C14' : '#FFFFFF');
   syncThemeToggles(resolved);
+  window.dispatchEvent(new CustomEvent('cm:themechange', { detail: { theme: resolved } }));
   return resolved;
 }
 

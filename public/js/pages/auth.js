@@ -213,7 +213,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                     ? (showSavedPopup ? 'Type or tap Email Address to pop up saved emails; browser password autofill completes saved credentials.' : 'Sign in with your administrator email and password.')
                     : isSignIn
                       ? 'Enter your credentials to enter Celestial Meet'
-                      : `Already have an account? <button type="button" class="auth-link-btn" id="switch-to-signin-top">Sign In</button>`}
+                      : 'Create your Celestial Meet workspace account'}
                 </p>
               </div>
 
@@ -228,7 +228,7 @@ export async function renderAuthPage(root, ctx, mode = 'signin') {
                   <div class="form-row">
                     <div class="field">
                       <label for="auth-role" style="padding-left:6px;">Account Role</label>
-                      <select id="auth-role" class="select" style="height:46px;border-radius:999px;border:1.5px solid var(--cm-border-strong);padding:0 16px;">
+                      <select id="auth-role" class="select" style="height:46px;line-height:44px;border-radius:999px;border:1.5px solid var(--cm-border-strong);padding:0 16px;">
                         <option value="learner">Learner</option>
                         <option value="instructor">Instructor</option>
                       </select>

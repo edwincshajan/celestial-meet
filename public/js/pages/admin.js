@@ -73,7 +73,7 @@ export async function renderAdminPage(container, ctx) {
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
             <button type="submit" class="btn btn-primary btn-sm">Save Platform Settings</button>
             <button type="button" class="btn btn-secondary btn-sm" id="adm-open-login-page">Open Admin Login Page ↗</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="adm-copy-login-url">Copy <code>/admin-login</code> Link</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="adm-copy-login-url">Copy <code>/admin-login</code> Link</button>
           </div>
         </form>
       </section>
@@ -219,19 +219,23 @@ export async function renderAdminPage(container, ctx) {
 
   document.getElementById('admin-policy-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    await apiFetch('/api/admin/settings', {
-      method: 'PUT',
-      json: {
-        securityPolicy: {
-          allowPublicSignup: document.getElementById('pol-signup').checked,
-          requireRecordingConsent: document.getElementById('pol-consent').checked,
-          examDefaultDeterrentNotice: document.getElementById('pol-deterrent').checked,
-          showAdminLoginToggle: document.getElementById('pol-admin-toggle').checked,
-          showAdminEasyRoles: document.getElementById('pol-admin-easy-roles').checked,
+    try {
+      await apiFetch('/api/admin/settings', {
+        method: 'PUT',
+        json: {
+          securityPolicy: {
+            allowPublicSignup: document.getElementById('pol-signup').checked,
+            requireRecordingConsent: document.getElementById('pol-consent').checked,
+            examDefaultDeterrentNotice: document.getElementById('pol-deterrent').checked,
+            showAdminLoginToggle: document.getElementById('pol-admin-toggle').checked,
+            showAdminEasyRoles: document.getElementById('pol-admin-easy-roles').checked,
+          },
         },
-      },
-    });
-    showToast('Security policy updated.');
+      });
+      showToast('Security policy updated.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   });
 
   document.getElementById('adm-open-login-page')?.addEventListener('click', () => {

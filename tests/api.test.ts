@@ -1042,5 +1042,28 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     assert.equal(chRes.status, 200);
     const dmCh = chRes.data.channels.find((c: Record<string, unknown>) => c.peer_user_id === learnerId);
     assert.ok(dmCh, 'DM channel must expose peer_user_id');
+
+    // 5. Video clip upload, stream, list, and delete
+    const clipUp = await fetch(`${baseUrl}/api/clips?title=Audit+Demo+Clip`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'video/webm',
+        cookie: instCookie,
+        'x-csrf-token': instCsrf,
+      },
+      body: Buffer.from('WEBM_DEMO_CLIP_BYTES'),
+    });
+    assert.equal(clipUp.status, 201);
+    const clipData = await clipUp.json() as { clip: { id: string } };
+    const clipStream = await fetch(`${baseUrl}/api/clips/${clipData.clip.id}/stream`, {
+      headers: { cookie: learnerCookie },
+    });
+    assert.equal(clipStream.status, 200);
+    const clipDel = await reqJson(`/api/clips/${clipData.clip.id}`, {
+      method: 'DELETE',
+      cookie: instCookie,
+      csrf: instCsrf,
+    });
+    assert.equal(clipDel.status, 200);
   });
 });

@@ -170,9 +170,9 @@ export async function renderAttendancePage(container, ctx) {
           <h1 style="margin:6px 0 2px;">Online Attendance Tracker</h1>
           <p style="margin:0;color:var(--cm-text-muted);font-size:13.5px;">Automatic WebRTC room join/leave tracking with instant roll-call overrides and CSV reports.</p>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          ${activeMeeting ? `<a class="btn btn-secondary btn-sm cm-pill-btn" id="att-export-csv-btn" href="/api/attendance/export?meetingId=${encodeURIComponent(activeMeeting.id)}">Export CSV</a>` : ''}
-          ${activeMeeting ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" id="att-sync-roster-btn">Sync Class Roster</button>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex-shrink:0;">
+          ${activeMeeting ? `<a class="btn btn-secondary btn-sm cm-pill-btn" style="white-space:nowrap;" id="att-export-csv-btn" href="/api/attendance/export?meetingId=${encodeURIComponent(activeMeeting.id)}">Export CSV</a>` : ''}
+          ${activeMeeting ? `<button type="button" class="btn btn-primary btn-sm cm-pill-btn" style="white-space:nowrap;" id="att-sync-roster-btn">Sync Class Roster</button>` : ''}
         </div>
       </header>
 
@@ -273,12 +273,12 @@ export async function renderAttendancePage(container, ctx) {
                       <td><span class="badge badge-neutral">${esc(r.attendee_role)}</span></td>
                       <td><span class="badge ${meta.badge}">${meta.label}</span></td>
                       <td>
-                        <div style="display:flex;gap:4px;flex-wrap:nowrap;">
+                        <div style="display:flex;gap:5px;flex-wrap:nowrap;">
                           ${['present', 'late', 'absent', 'excused'].map((st) => `
                             <button
                               type="button"
                               class="btn ${r.status === st ? 'btn-primary' : 'btn-secondary'} btn-sm"
-                              style="padding:3px 7px;font-size:11px;"
+                              style="padding:4px 9px;font-size:11px;white-space:nowrap;flex-shrink:0;"
                               data-quick-mark="${st}"
                               data-att-name="${esc(r.attendee_name)}"
                               data-att-email="${esc(r.attendee_email || '')}"

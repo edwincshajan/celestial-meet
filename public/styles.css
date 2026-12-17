@@ -2108,7 +2108,8 @@ button, input, select, textarea {
   .zoom-code-chip { display: none; }
 }
 @media (max-width: 580px) {
-  .zoom-timer-pill { display: none; }
+  .zoom-topbar { flex-wrap: wrap; gap: 6px; padding: 6px 10px; }
+  .zoom-timer-pill { display: none !important; }
   .zoom-dock {
     flex-wrap: wrap;
     padding: 6px 10px 8px;
@@ -2736,9 +2737,9 @@ button, input, select, textarea {
   margin-top: 12px;
 }
 .call-btn {
-  background: var(--cm-black-elevated);
-  color: var(--cm-white);
-  border: 1px solid var(--cm-black-border);
+  background: #1B2030;
+  color: #FFFFFF;
+  border: 1px solid #2D354C;
   padding: 7px 11px;
   border-radius: var(--cm-radius-sm);
   font-size: 12.5px;
@@ -2746,14 +2747,14 @@ button, input, select, textarea {
   cursor: pointer;
   white-space: nowrap;
 }
-.call-btn:hover { background: #232634; }
-.call-btn.active-blue { background: var(--cm-blue); border-color: var(--cm-blue); }
-.call-btn.active-red { background: var(--cm-red); border-color: var(--cm-red); }
+.call-btn:hover { background: #262D42; color: #FFFFFF; }
+.call-btn.active-blue { background: var(--cm-blue); border-color: var(--cm-blue); color: #FFFFFF; }
+.call-btn.active-red { background: var(--cm-red); border-color: var(--cm-red); color: #FFFFFF; }
 
 /* Exam Workspace (Exam.net inspired clean focus) */
 .exam-workspace-bar {
-  background: var(--cm-black);
-  color: var(--cm-white);
+  background: #0F1422;
+  color: #FFFFFF;
   padding: 12px 22px;
   display: flex;
   flex-wrap: wrap;
@@ -2977,13 +2978,21 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
 }
 .toast-region {
   position: fixed;
-  top: 68px;
+  bottom: 20px;
   right: 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  z-index: 100;
+  z-index: 120;
   pointer-events: none;
+}
+@media (max-width: 960px) {
+  .toast-region {
+    bottom: 84px;
+    right: 12px;
+    left: 12px;
+    align-items: flex-end;
+  }
 }
 .toast {
   background: var(--cm-white);
@@ -6355,6 +6364,7 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   .cm-home-greet h1 { font-size: 18px; }
   .cm-home-bento .cm-row-card { padding: 10px; gap: 10px; }
   .cm-home-bento .cm-row-thumb { width: 68px; min-height: 64px; padding: 6px 4px; }
+  .cm-home-bento .cm-row-thumb span { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .cm-auth-card { padding: 24px 18px; }
   .hero { padding: 38px 16px 36px; }
   .tg-chat-header { padding: 8px 10px; gap: 6px; }
@@ -6364,9 +6374,9 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   .tg-chat-header .tg-light-btn { width: 30px; height: 30px; font-size: 14px; }
   #chat-goto-meetings { padding: 6px 9px; font-size: 11.5px; }
   .section { padding: 40px 16px; }
-  .landing-header-inner { padding: 12px 16px; gap: 8px; }
-  .landing-actions { gap: 6px; }
-  .landing-actions .btn { white-space: nowrap; padding: 7px 11px; font-size: 12.5px; }
+  .landing-header-inner { padding: 10px 12px; gap: 6px; }
+  .landing-actions { gap: 5px; }
+  .landing-actions .btn { white-space: nowrap; padding: 6px 10px; font-size: 12px; }
   .card { padding: 16px; }
   .cal-cell { min-height: 56px; padding: 4px 3px; }
   .cal-cell-count { display: none; }
@@ -7233,4 +7243,28 @@ img, video, canvas, svg {
   .cm-incoming-call-actions {
     grid-template-columns: 1fr;
   }
+}
+
+:root[data-theme="dark"] .pwa-platform-card {
+  background: #141B2B;
+  border-color: #273248;
+  color: #F8FAFC;
+}
+:root[data-theme="dark"] .pwa-route-tabs {
+  background: #141B2B;
+  border: 1px solid #273248;
+}
+:root[data-theme="dark"] .pwa-route-tab {
+  color: #CBD5E1;
+}
+:root[data-theme="dark"] .pwa-route-tab.active {
+  background: var(--cm-blue);
+  color: #FFFFFF;
+}
+:root[data-theme="dark"] .topbar-avatar,
+:root[data-theme="dark"] .cm-home-avatar {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28);
+}
+.cm-table th, .cm-table td {
+  padding: 10px 10px;
 }

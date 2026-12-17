@@ -53,7 +53,8 @@ export async function renderLibraryPage(container, ctx) {
       .replace(/^### (.+)$/gm, '<h4 style="margin:18px 0 6px;">$1</h4>')
       .replace(/^## (.+)$/gm, '<h3 style="margin:22px 0 8px;">$1</h3>')
       .replace(/^# (.+)$/gm, '<h2 style="margin:0 0 12px;font-size:22px;">$1</h2>')
-      .replace(/^> (.+)$/gm, '<blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid var(--cm-blue);background:var(--cm-blue-soft);border-radius:6px;">$1</blockquote>')
+      .replace(/^&gt; (.+)$/gm, '<blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid var(--cm-blue);background:var(--cm-blue-soft);border-radius:6px;">$1</blockquote>')
+      .replace(/^- (.+)$/gm, '<div style="display:flex;gap:8px;padding-left:6px;margin:4px 0;"><span style="color:var(--cm-blue);font-weight:800;">•</span><span>$1</span></div>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/`([^`]+)`/g, '<code class="lib-inline-code">$1</code>')
       .replace(/\n/g, '<br/>');
@@ -252,26 +253,30 @@ export async function renderLibraryPage(container, ctx) {
       }
       const noDownload = backdrop.querySelector('#lib-no-dl').checked;
       const noScreenshot = backdrop.querySelector('#lib-no-shot').checked;
-      await apiFetch('/api/library', {
-        method: 'POST',
-        json: {
-          title: backdrop.querySelector('#lib-title').value,
-          author: backdrop.querySelector('#lib-author').value,
-          category: backdrop.querySelector('#lib-cat').value,
-          subject: backdrop.querySelector('#lib-sub').value,
-          visibility: backdrop.querySelector('#lib-vis').value,
-          description: backdrop.querySelector('#lib-desc').value,
-          contentMarkdown: backdrop.querySelector('#lib-md').value,
-          allowDownload: !noDownload,
-          preventScreenshotDeterrent: noScreenshot,
-          fileBase64,
-          fileName,
-          mimeType,
-        },
-      });
-      close();
-      showToast('Resource published to Digital Library.');
-      await loadLibrary();
+      try {
+        await apiFetch('/api/library', {
+          method: 'POST',
+          json: {
+            title: backdrop.querySelector('#lib-title').value,
+            author: backdrop.querySelector('#lib-author').value,
+            category: backdrop.querySelector('#lib-cat').value,
+            subject: backdrop.querySelector('#lib-sub').value,
+            visibility: backdrop.querySelector('#lib-vis').value,
+            description: backdrop.querySelector('#lib-desc').value,
+            contentMarkdown: backdrop.querySelector('#lib-md').value,
+            allowDownload: !noDownload,
+            preventScreenshotDeterrent: noScreenshot,
+            fileBase64,
+            fileName,
+            mimeType,
+          },
+        });
+        close();
+        showToast('Resource published to Digital Library.');
+        await loadLibrary();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     });
   }
 
@@ -368,17 +373,25 @@ export async function renderLibraryPage(container, ctx) {
       attachProtectionListeners(activeResource);
 
       document.getElementById('lib-reader-bmk')?.addEventListener('click', async () => {
-        const res = await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/bookmark`, { method: 'POST', json: {} });
-        showToast(res.bookmarked ? 'Added to saved items.' : 'Removed from saved items.');
-        await loadLibrary();
+        try {
+          const res = await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}/bookmark`, { method: 'POST', json: {} });
+          showToast(res.bookmarked ? 'Added to saved items.' : 'Removed from saved items.');
+          await loadLibrary();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       });
 
       document.getElementById('del-res-btn')?.addEventListener('click', async () => {
-        await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}`, { method: 'DELETE' });
-        cleanupProtections();
-        activeResource = null;
-        showToast('Resource deleted.');
-        await loadLibrary();
+        try {
+          await apiFetch(`/api/library/${encodeURIComponent(activeResource.id)}`, { method: 'DELETE' });
+          cleanupProtections();
+          activeResource = null;
+          showToast('Resource deleted.');
+          await loadLibrary();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       });
       return;
     }
@@ -516,11 +529,20 @@ export async function renderLibraryPage(container, ctx) {
     });
     document.getElementById('lib-kpi-bmk')?.addEventListener('click', () => {
       bookmarkedOnly = !bookmarkedOnly;
+      const nextUrl = bookmarkedOnly ? '/app/library?bookmarked=1' : '/app/library';
+      window.history.replaceState({}, '', nextUrl);
       loadLibrary();
     });
     container.querySelectorAll('[data-lib-cat]').forEach((b) => {
       b.addEventListener('click', () => {
-        category = b.getAttribute('data-lib-cat');
+        const nextCat = b.getAttribute('data-lib-cat');
+        category = nextCat;
+        if (nextCat === 'all') {
+          bookmarkedOnly = false;
+          if (window.location.search.includes('bookmarked')) {
+            window.history.replaceState({}, '', '/app/library');
+          }
+        }
         loadLibrary();
       });
     });
@@ -528,9 +550,13 @@ export async function renderLibraryPage(container, ctx) {
     container.querySelectorAll('[data-bmk-id]').forEach((b) => {
       b.addEventListener('click', async (ev) => {
         ev.stopPropagation();
-        const res = await apiFetch(`/api/library/${encodeURIComponent(b.getAttribute('data-bmk-id'))}/bookmark`, { method: 'POST', json: {} });
-        showToast(res.bookmarked ? 'Added to bookmarks.' : 'Removed from bookmarks.');
-        await loadLibrary();
+        try {
+          const res = await apiFetch(`/api/library/${encodeURIComponent(b.getAttribute('data-bmk-id'))}/bookmark`, { method: 'POST', json: {} });
+          showToast(res.bookmarked ? 'Added to bookmarks.' : 'Removed from bookmarks.');
+          await loadLibrary();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
       });
     });
 

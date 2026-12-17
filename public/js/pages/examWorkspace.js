@@ -95,12 +95,21 @@ export async function renderExamWorkspacePage(container, ctx, attemptId) {
     saveTimer = setTimeout(flushAnswers, 600);
   }
 
+  let isSubmitting = false;
+
   async function submitExam(autoExpired = false) {
-    if (finished) return;
-    finished = true;
-    cleanupListeners();
+    if (finished || isSubmitting) return;
+    isSubmitting = true;
+    clearTimeout(saveTimer);
+    const activeFreeText = document.getElementById('free-text-ans');
+    const currentQuestion = questions[currentIdx];
+    if (activeFreeText && currentQuestion && (currentQuestion.type === 'short_answer' || currentQuestion.type === 'essay')) {
+      answersMap.set(currentQuestion.id, activeFreeText.value);
+    }
     try {
       await flushAnswers().catch(() => {});
+      finished = true;
+      cleanupListeners();
       const res = await apiFetch(`/api/attempts/${encodeURIComponent(attemptId)}/submit`, { method: 'POST', json: {} });
       sessionStorage.removeItem(`cm_attempt_${attemptId}`);
       const fin = res.attempt;
@@ -134,7 +143,15 @@ export async function renderExamWorkspacePage(container, ctx, attemptId) {
                   <div style="flex:1;min-width:0;">
                     <strong>Q${it.position}. ${esc(it.prompt)}</strong>
                     <div style="font-size:12.5px;color:var(--cm-text-muted);margin-top:4px;">
-                      Your answer: <strong>${esc(typeof it.response === 'number' && it.options[it.response] ? it.options[it.response] : JSON.stringify(it.response))}</strong>
+                      Your answer: <strong>${esc(
+                        it.response === null || it.response === undefined || it.response === ''
+                          ? '(No answer submitted)'
+                          : typeof it.response === 'number' && it.options?.[it.response]
+                            ? it.options[it.response]
+                            : typeof it.response === 'string'
+                              ? it.response
+                              : JSON.stringify(it.response)
+                      )}</strong>
                       ${it.correctAnswer !== undefined && it.correctAnswer !== null && it.type === 'multiple_choice'
                         ? ` · Correct: <strong>${esc(it.options[it.correctAnswer] ?? String(it.correctAnswer))}</strong>`
                         : ''}
@@ -355,9 +372,27 @@ export async function renderExamWorkspacePage(container, ctx, attemptId) {
     });
 
     document.getElementById('btn-submit-exam')?.addEventListener('click', () => {
-      if (window.confirm('Submit your exam now? Once submitted, answers cannot be changed.')) {
+      document.getElementById('exam-submit-modal')?.remove();
+      const dlg = document.createElement('div');
+      dlg.id = 'exam-submit-modal';
+      dlg.className = 'modal-backdrop';
+      dlg.innerHTML = `
+        <div class="modal-card" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="ex-sub-title">
+          <span class="badge badge-red">FINAL SUBMISSION</span>
+          <h2 id="ex-sub-title" style="margin:10px 0 6px;font-size:20px;">Submit your exam now?</h2>
+          <p style="margin:0 0 18px;font-size:13.5px;color:var(--cm-text-muted);">Once submitted, your answers are locked and auto-graded results will appear immediately.</p>
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" class="btn btn-secondary" id="ex-sub-cancel">Review Answers</button>
+            <button type="button" class="btn btn-danger" id="ex-sub-confirm">Confirm &amp; Submit</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(dlg);
+      dlg.querySelector('#ex-sub-cancel')?.addEventListener('click', () => dlg.remove());
+      dlg.querySelector('#ex-sub-confirm')?.addEventListener('click', () => {
+        dlg.remove();
         submitExam(false);
-      }
+      });
     });
   }
 
