@@ -95,6 +95,18 @@ export function buildIceConfig(config: AppConfig, identityKey: string) {
   };
 }
 
+const activeRingTargets = new Map<string, Set<string>>();
+
+function trackRingTargets(meetingId: string, userIds: string[]): void {
+  if (!userIds.length) return;
+  let set = activeRingTargets.get(meetingId);
+  if (!set) {
+    set = new Set<string>();
+    activeRingTargets.set(meetingId, set);
+  }
+  for (const id of userIds) set.add(id);
+}
+
 export async function handleMeetingsRoutes(
   req: IncomingMessage,
   res: ServerResponse,
@@ -590,6 +602,18 @@ export async function handleMeetingsRoutes(
       });
     });
     broadcastMeetingEvent?.(meetingId, { type: 'meeting_ended', endedAt: nowIso });
+    const ringed = activeRingTargets.get(meetingId);
+    if (ringed) {
+      for (const uid of ringed) {
+        broadcastToTopic?.(`user:${uid}`, {
+          type: 'call_cancelled',
+          meetingId,
+          callerName: session.user.name,
+          reason: 'ended',
+        });
+      }
+      activeRingTargets.delete(meetingId);
+    }
     sendJson(res, 200, { status: 'ended', endedAt: nowIso });
     return true;
   }
@@ -926,6 +950,7 @@ export async function handleMeetingsRoutes(
     });
 
     const meeting = db.prepare('SELECT * FROM meetings WHERE id = ?').get(meetingId);
+    trackRingTargets(meetingId, targetIds);
     for (const targetId of targetIds) {
       broadcastToTopic?.(`user:${targetId}`, {
         type: 'incoming_call',
@@ -976,6 +1001,7 @@ export async function handleMeetingsRoutes(
     }
 
     const nowIso = new Date().toISOString();
+    trackRingTargets(meetingId, targetIds);
     for (const targetId of targetIds) {
       broadcastToTopic?.(`user:${targetId}`, {
         type: 'incoming_call',
@@ -1011,11 +1037,37 @@ export async function handleMeetingsRoutes(
       status,
       respondedAt: new Date().toISOString(),
     };
+    activeRingTargets.get(meetingId)?.delete(session.user_id);
     broadcastMeetingEvent?.(meetingId, payload);
     if (typeof body.callerUserId === 'string' && body.callerUserId.trim()) {
       broadcastToTopic?.(`user:${body.callerUserId.trim()}`, payload);
     }
     sendJson(res, 200, { ok: true, status });
+    return true;
+  }
+
+  // Caller cancels an unanswered outgoing ring (stops ringing on recipient screens)
+  const cancelRingMatch = path.match(/^\/api\/meetings\/([^/]+)\/cancel-ring$/);
+  if (cancelRingMatch && method === 'POST') {
+    const session = requireAuth(db, req);
+    const meetingId = decodeURIComponent(cancelRingMatch[1]);
+    const body = await readJsonBody(req);
+    const explicitIds = Array.isArray(body.targetUserIds)
+      ? body.targetUserIds.map((v) => String(v || '').trim()).filter(Boolean)
+      : [];
+    const tracked = Array.from(activeRingTargets.get(meetingId) || []);
+    const allTargets = Array.from(new Set([...tracked, ...explicitIds]));
+    for (const targetId of allTargets) {
+      broadcastToTopic?.(`user:${targetId}`, {
+        type: 'call_cancelled',
+        meetingId,
+        callerName: session.user.name,
+        reason: 'cancelled',
+      });
+    }
+    activeRingTargets.delete(meetingId);
+    broadcastMeetingEvent?.(meetingId, { type: 'call_cancelled', meetingId, callerName: session.user.name });
+    sendJson(res, 200, { ok: true, cancelledUserIds: allTargets });
     return true;
   }
 

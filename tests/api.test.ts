@@ -1029,6 +1029,23 @@ describe('Celestial Meet Full-Stack API & Security Flows', () => {
     assert.equal(respRes.status, 200);
     assert.equal(respRes.data.status, 'accepted');
 
+    const ringAgainRes = await reqJson(`/api/meetings/${callMtgId}/ring`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: { targetUserId: learnerId, callMode: 'video' },
+    });
+    assert.equal(ringAgainRes.status, 200);
+
+    const cancelRingRes = await reqJson(`/api/meetings/${callMtgId}/cancel-ring`, {
+      method: 'POST',
+      cookie: instCookie,
+      csrf: instCsrf,
+      json: {},
+    });
+    assert.equal(cancelRingRes.status, 200);
+    assert.equal(cancelRingRes.data.cancelledUserIds[0], learnerId);
+
     // 4. DM channel creation exposes peer_user_id on GET /api/chat/channels
     const dmRes = await reqJson('/api/chat/direct', {
       method: 'POST',

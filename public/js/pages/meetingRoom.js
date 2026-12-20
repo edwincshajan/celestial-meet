@@ -18,8 +18,16 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   }
 
   if (!ticketObj && user) {
+    let savedPasscode = '';
     try {
-      ticketObj = await apiFetch(`/api/meetings/${encodeURIComponent(meetingId)}/join`, { method: 'POST', json: {} });
+      savedPasscode = sessionStorage.getItem(`cm_room_passcode_${meetingId}`) || '';
+      if (savedPasscode) sessionStorage.removeItem(`cm_room_passcode_${meetingId}`);
+    } catch { savedPasscode = ''; }
+    try {
+      ticketObj = await apiFetch(`/api/meetings/${encodeURIComponent(meetingId)}/join`, {
+        method: 'POST',
+        json: savedPasscode ? { passcode: savedPasscode } : {},
+      });
       sessionStorage.setItem(`cm_ticket_${meetingId}`, JSON.stringify(ticketObj));
     } catch (err) {
       container.innerHTML = `<div class="card-soft-red"><strong>Cannot join room:</strong> ${esc(err.message)}</div>`;
@@ -61,6 +69,24 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   let askUnmuteModal = null;
   let joinChimePlayed = false;
   let directoryUsersCache = null;
+
+  let callingState = null;
+  let callingRingTimer = null;
+  try {
+    const rawCall = sessionStorage.getItem(`cm_calling_peer_${meetingId}`);
+    if (rawCall) {
+      sessionStorage.removeItem(`cm_calling_peer_${meetingId}`);
+      callingState = JSON.parse(rawCall);
+    }
+  } catch { callingState = null; }
+
+  function stopCallingState() {
+    if (callingRingTimer) {
+      clearInterval(callingRingTimer);
+      callingRingTimer = null;
+    }
+    callingState = null;
+  }
 
   let autoAvPref = null;
   try {
@@ -273,15 +299,13 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     if (audioEl.srcObject !== stream) {
       audioEl.srcObject = stream;
     }
-    const peerRecord = participants.find((p) => p.id === remoteId);
-    const shouldMute = peerRecord ? !peerRecord.audio_enabled : false;
     audioEl.volume = 1;
-    audioEl.muted = shouldMute;
+    // Let sender track.enabled drive remote muting rather than DB lag
+    audioEl.muted = false;
     if (zoomSettings.speakerDeviceId && typeof audioEl.setSinkId === 'function') {
       audioEl.setSinkId(zoomSettings.speakerDeviceId).catch(() => {});
     }
     const tryPlay = () => {
-      if (audioEl.muted) return;
       const p = audioEl.play();
       if (p && typeof p.catch === 'function') {
         p.catch((err) => {
@@ -300,11 +324,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     const wasBlocked = audioPlayBlocked;
     audioPlayBlocked = false;
     document.querySelectorAll('#cm-remote-audio-sink audio').forEach((el) => {
-      const remoteId = String(el.id || '').replace('cm-remote-audio-', '');
-      const peerRecord = participants.find((p) => p.id === remoteId);
-      el.muted = peerRecord ? !peerRecord.audio_enabled : false;
+      el.muted = false;
       el.volume = 1;
-      if (!el.muted) el.play().catch(() => {});
+      el.play().catch(() => {});
     });
     document.querySelectorAll('#room-video-grid video, #shared-screen-video').forEach((v) => {
       v.play().catch(() => {});
@@ -518,6 +540,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
   function cleanupRoom() {
     clearInterval(elapsedInterval);
+    stopCallingState();
     if (speakerTestTimer) clearTimeout(speakerTestTimer);
     if (recordingCompositeTimer) clearInterval(recordingCompositeTimer);
     if (recordingTimerInterval) clearInterval(recordingTimerInterval);
@@ -589,12 +612,14 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       const activeVideo = (screenSharing && screenStream?.getVideoTracks()?.[0]) || localStream?.getVideoTracks()?.[0] || null;
       const videoOwner = (screenSharing && screenStream) ? screenStream : localStream;
       if (localAudio) {
-        pc.addTrack(localAudio, localStream);
+        const sA = pc.addTrack(localAudio, localStream);
+        optimizeSenderEncoding(sA, 'audio', false);
       } else {
         try { pc.addTransceiver('audio', { direction: 'sendrecv' }); } catch { /* ignore */ }
       }
       if (activeVideo) {
-        pc.addTrack(activeVideo, videoOwner);
+        const sV = pc.addTrack(activeVideo, videoOwner);
+        optimizeSenderEncoding(sV, 'video', Boolean(screenSharing));
       } else {
         try { pc.addTransceiver('video', { direction: 'sendrecv' }); } catch { /* ignore */ }
       }
@@ -694,6 +719,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         await negotiateWithPeer(peer.participantId, pc);
       }
     } else if (msg.type === 'peer_online' && msg.participantId && msg.participantId !== ticketObj.participantId) {
+      if (callingState) stopCallingState();
       const existing = peers.get(msg.participantId);
       if (existing && (existing.iceConnectionState === 'failed' || existing.iceConnectionState === 'closed' || existing.connectionState === 'failed')) {
         closePeerConnection(msg.participantId);
@@ -704,6 +730,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       await refreshRoomData();
       const hasWaiting = participants.some((p) => p.status === 'waiting');
       playZoomChime(hasWaiting && isPrivileged() ? 'doorbell' : 'join');
+    } else if (msg.type === 'call_response' && msg.userId !== user?.id) {
+      stopCallingState();
+      const statusTxt = msg.status === 'accepted' ? 'answered and is joining the call…' : msg.status === 'declined' ? 'cut / declined the call.' : 'is busy right now.';
+      showToast(`${msg.userName || 'Recipient'} ${statusTxt}`, msg.status === 'declined' ? 'error' : 'info');
+      draw();
     } else if (msg.type === 'offer') {
       try {
         const remoteId = msg.fromParticipantId;
@@ -883,11 +914,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         targetP.screen_sharing = msg.screenSharing ? 1 : 0;
         const remoteAudioEl = document.getElementById(`cm-remote-audio-${targetP.id}`);
         if (remoteAudioEl) {
-          remoteAudioEl.muted = !targetP.audio_enabled;
-          if (targetP.audio_enabled) {
-            remoteAudioEl.volume = 1;
-            remoteAudioEl.play().catch(() => {});
-          }
+          remoteAudioEl.muted = false;
+          remoteAudioEl.volume = 1;
+          remoteAudioEl.play().catch(() => {});
         }
         if (shareChanged) {
           draw();
@@ -1308,6 +1337,8 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       echoCancellation: true,
       noiseSuppression: zoomSettings.noiseSuppression !== 'low',
       autoGainControl: Boolean(zoomSettings.autoMicGain),
+      channelCount: 1,
+      sampleRate: 48000,
     };
     if (zoomSettings.micDeviceId) base.deviceId = { exact: zoomSettings.micDeviceId };
     return base;
@@ -1316,10 +1347,28 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
   function buildVideoConstraint(forCapture = false) {
     if (!forCapture) return false;
     const base = zoomSettings.hdVideo
-      ? { width: { ideal: 1280 }, height: { ideal: 720 } }
-      : { width: { ideal: 640 }, height: { ideal: 360 } };
+      ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 }, facingMode: 'user' }
+      : { width: { ideal: 640 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 }, facingMode: 'user' };
     if (zoomSettings.camDeviceId) base.deviceId = { exact: zoomSettings.camDeviceId };
     return base;
+  }
+
+  function optimizeSenderEncoding(sender, kind, isScreen = false) {
+    if (!sender || typeof sender.getParameters !== 'function' || typeof sender.setParameters !== 'function') return;
+    try {
+      const params = sender.getParameters();
+      if (!Array.isArray(params.encodings) || params.encodings.length === 0) {
+        params.encodings = [{}];
+      }
+      if (kind === 'video') {
+        params.degradationPreference = isScreen ? 'maintain-resolution' : 'maintain-framerate';
+        params.encodings[0].maxBitrate = isScreen ? 2_500_000 : (zoomSettings.hdVideo ? 1_500_000 : 750_000);
+        params.encodings[0].maxFramerate = 30;
+      } else if (kind === 'audio') {
+        params.encodings[0].maxBitrate = 64_000;
+      }
+      sender.setParameters(params).catch(() => {});
+    } catch { /* ignore browsers that disallow bitrate tuning */ }
   }
 
   async function syncAudioConstraintsOnTrack() {
@@ -1376,9 +1425,11 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       if (matchingTr && (matchingTr.direction === 'recvonly' || matchingTr.direction === 'inactive')) {
         matchingTr.direction = 'sendrecv';
       }
+      optimizeSenderEncoding(sender, track.kind, Boolean(track.kind === 'video' && screenSharing));
       return hadNullSender || Boolean(matchingTr && matchingTr.currentDirection !== 'sendrecv' && matchingTr.currentDirection !== 'sendonly');
     }
-    pc.addTrack(track, stream);
+    const added = pc.addTrack(track, stream);
+    optimizeSenderEncoding(added, track.kind, Boolean(track.kind === 'video' && screenSharing));
     return true;
   }
 
@@ -2135,6 +2186,19 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                   <span style="margin-left:6px;color:#CFD5E2;">Strict Wi-Fi/mobile NAT blocked direct WebRTC P2P. Configure a TURN relay (<code>TURN_URL</code>) for external networks.</span>
                 </div>
                 ${user?.role === 'admin' ? `<button type="button" class="btn btn-primary btn-sm" id="nat-admin-diag">Admin Diagnostics</button>` : ''}
+              </div>
+            ` : ''}
+
+            ${callingState ? `
+              <div class="zoom-notice-bar" id="caller-ring-banner" style="border-color:rgba(21,94,239,0.65);background:#151B2E;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                  <span class="pulse-dot" style="background:var(--cm-blue);"></span>
+                  <span>
+                    <strong>Calling ${esc(callingState.targetName || 'Participant')}…</strong>
+                    <span style="margin-left:6px;color:#CFD5E2;">Ringing (${esc(callingState.callMode === 'audio' ? 'Audio' : 'Video')} Call)</span>
+                  </span>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm cm-pill-btn" id="caller-cancel-ring-btn">Cut Call</button>
               </div>
             ` : ''}
 
@@ -3193,7 +3257,10 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
           const sender = pc.getSenders().find((s) => s.track?.kind === 'video')
             || pc.getTransceivers().find((tr) => tr.receiver?.track?.kind === 'video')?.sender;
           if (sender) {
-            try { await sender.replaceTrack(camTrack); } catch { /* ignore */ }
+            try {
+              await sender.replaceTrack(camTrack);
+              optimizeSenderEncoding(sender, 'video', false);
+            } catch { /* ignore */ }
           }
         }
         stageFocus = showWhiteboard ? 'whiteboard' : 'auto';
@@ -3214,9 +3281,15 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         if (!navigator.mediaDevices?.getDisplayMedia) {
           throw new Error('Screen sharing requires a supported desktop browser.');
         }
-        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } },
+          audio: false,
+        });
         screenSharing = true;
         const screenTrack = screenStream.getVideoTracks()[0];
+        if (screenTrack && 'contentHint' in screenTrack) {
+          try { screenTrack.contentHint = 'detail'; } catch { /* ignore */ }
+        }
         for (const [remoteId, pc] of peers.entries()) {
           const changed = await attachLocalTrackToPeer(pc, screenTrack, screenStream);
           if (changed && pc.signalingState === 'stable') {
@@ -3396,14 +3469,24 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
         }).catch(() => {});
       }
       const sendRoomRing = async (callMode) => {
-        const targetId = document.getElementById('room-ring-user')?.value;
+        const sel = document.getElementById('room-ring-user');
+        const targetId = sel?.value;
+        const targetName = sel?.selectedOptions?.[0]?.textContent?.replace(/\s*\([^)]*\)$/, '') || 'Participant';
         if (!targetId) { showToast('Select someone to call.', 'error'); return; }
         try {
           await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/ring`, {
             method: 'POST',
             json: { targetUserId: targetId, callMode },
           });
-          showToast(`Ringing user (${callMode} call)…`);
+          callingState = { targetUserIds: [targetId], targetName, callMode, isInstantCall: false, startedAt: Date.now() };
+          if (!callingRingTimer) {
+            callingRingTimer = setInterval(() => {
+              if (!callingState) { stopCallingState(); return; }
+              playZoomChime('chime');
+            }, 4000);
+          }
+          showToast(`Ringing ${targetName} (${callMode} call)…`);
+          draw();
         } catch (err) {
           showToast(err.message, 'error');
         }
@@ -3411,6 +3494,24 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       document.getElementById('room-ring-audio-btn')?.addEventListener('click', () => sendRoomRing('audio'));
       document.getElementById('room-ring-video-btn')?.addEventListener('click', () => sendRoomRing('video'));
     }
+
+    document.getElementById('caller-cancel-ring-btn')?.addEventListener('click', async () => {
+      const prev = callingState;
+      stopCallingState();
+      try {
+        await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/cancel-ring`, {
+          method: 'POST',
+          json: { targetUserIds: prev?.targetUserIds || [] },
+        });
+        if (prev?.isInstantCall && isHost) {
+          await apiFetch(`/api/meetings/${encodeURIComponent(meeting.id)}/end`, { method: 'POST', json: {} }).catch(() => {});
+          cleanupRoom();
+          navigate(user ? '/app/meetings' : '/');
+          return;
+        }
+      } catch { /* ignore */ }
+      draw();
+    });
 
     document.getElementById('room-chat-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -3424,6 +3525,12 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
 
   draw();
 
+  if (callingState && !callingRingTimer) {
+    callingRingTimer = setInterval(() => {
+      if (!callingState) { stopCallingState(); return; }
+      playZoomChime('chime');
+    }, 4000);
+  }
   if (ticketObj.status !== 'waiting' && meeting.status !== 'ended' && !joinChimePlayed) {
     joinChimePlayed = true;
     playZoomChime('join');

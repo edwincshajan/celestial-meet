@@ -29,9 +29,11 @@ const root = document.getElementById('app-root');
 let userCallSocket = null;
 let userCallSocketUserId = null;
 let userCallReconnectTimer = null;
+let activeIncomingCallId = null;
 
 function dismissIncomingCallModal() {
   stopZoomRingtone();
+  activeIncomingCallId = null;
   document.getElementById('cm-incoming-call-modal')?.remove();
 }
 
@@ -47,6 +49,7 @@ function showIncomingCallModal(msg) {
   if (!currentUser || !msg?.meetingId) return;
   if (window.location.pathname === `/app/room/${msg.meetingId}`) return;
   dismissIncomingCallModal();
+  activeIncomingCallId = msg.meetingId;
   startZoomRingtone();
 
   const wrap = document.createElement('div');
@@ -67,7 +70,7 @@ function showIncomingCallModal(msg) {
         </div>
       </div>
       <div class="cm-incoming-call-actions">
-        <button type="button" class="btn btn-danger" id="cm-call-decline">Decline</button>
+        <button type="button" class="btn btn-danger" id="cm-call-decline">Cut / Decline</button>
         <button type="button" class="btn btn-secondary" id="cm-call-accept-audio">Accept Audio</button>
         <button type="button" class="btn btn-primary" id="cm-call-accept-video">Accept Video</button>
       </div>
@@ -131,6 +134,11 @@ function syncUserCallSocket() {
       const msg = JSON.parse(ev.data);
       if (msg.type === 'incoming_call') {
         showIncomingCallModal(msg);
+      } else if (msg.type === 'call_cancelled') {
+        if (activeIncomingCallId && msg.meetingId === activeIncomingCallId) {
+          dismissIncomingCallModal();
+          showToast(`${msg.callerName || 'Caller'} ended the call.`);
+        }
       } else if (msg.type === 'call_response' && msg.userId !== currentUser?.id) {
         const label = msg.status === 'accepted' ? 'accepted your call and is joining...' : msg.status === 'declined' ? 'declined the call.' : 'is busy right now.';
         showToast(`${msg.userName || 'Participant'} ${label}`, msg.status === 'declined' ? 'error' : 'info');

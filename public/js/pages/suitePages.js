@@ -762,6 +762,13 @@ export async function renderChatPage(container, ctx) {
             },
           });
           if (res.inviteToken) sessionStorage.setItem(`cm_new_invite_${res.meeting.id}`, res.inviteToken);
+          sessionStorage.setItem(`cm_calling_peer_${res.meeting.id}`, JSON.stringify({
+            targetUserIds: [active.peer_user_id],
+            targetName: active.name,
+            callMode,
+            isInstantCall: true,
+            startedAt: Date.now(),
+          }));
           sessionStorage.setItem(`cm_auto_av_${res.meeting.id}`, JSON.stringify({
             audio: true,
             video: callMode === 'video',
