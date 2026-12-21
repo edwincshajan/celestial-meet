@@ -233,7 +233,7 @@ export function renderLandingPage(root, ctx) {
                 </button>
                 <button type="button" class="hero-preview-tile" data-suite-route="/app/chat">
                   <div class="hero-preview-tile-head">
-                    <span class="hero-light-icon dark">${renderIcon('chat', 18)}</span>
+                    <span class="hero-light-icon blue-solid">${renderIcon('chat', 18)}</span>
                     <span class="badge badge-blue" style="font-size:10px;">CHAT</span>
                   </div>
                   <strong>Team Chat &amp; DMs</strong>
@@ -249,8 +249,8 @@ export function renderLandingPage(root, ctx) {
                 </button>
                 <button type="button" class="hero-preview-tile" data-suite-route="/app/mail">
                   <div class="hero-preview-tile-head">
-                    <span class="hero-light-icon soft">${renderIcon('mail', 18)}</span>
-                    <span class="badge badge-neutral" style="font-size:10px;">MAIL</span>
+                    <span class="hero-light-icon red">${renderIcon('mail', 18)}</span>
+                    <span class="badge badge-blue" style="font-size:10px;">MAIL</span>
                   </div>
                   <strong>Mail &amp; Calendar</strong>
                   <span>Full-screen inbox, scheduling &amp; study notes</span>
