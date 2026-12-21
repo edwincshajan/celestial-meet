@@ -1094,8 +1094,8 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
       } else if (el.type === 'sticky') {
         const w = el.w || 168;
         const h = el.h || 112;
-        c2d.fillStyle = el.bg || '#FEF3C7';
-        c2d.strokeStyle = '#F59E0B';
+        c2d.fillStyle = el.bg || '#EAF2FF';
+        c2d.strokeStyle = '#155EEF';
         c2d.lineWidth = 1.5;
         c2d.shadowColor = 'rgba(15, 23, 42, 0.14)';
         c2d.shadowBlur = 10;
@@ -1853,9 +1853,9 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
     const bgPresets = [
       { id: 'none', name: 'None', swatch: '#171923' },
       { id: 'blur', name: 'Soft Blur', swatch: 'linear-gradient(135deg,#1e293b,#334155)' },
-      { id: 'studio', name: 'Celestial Studio', swatch: 'linear-gradient(135deg,#0f172a,#1d4ed8)' },
-      { id: 'cosmos', name: 'Deep Space', swatch: 'linear-gradient(135deg,#111827,#4c1d95)' },
-      { id: 'campus', name: 'Campus Slate', swatch: 'linear-gradient(135deg,#14532d,#0f766e)' },
+      { id: 'studio', name: 'Celestial Blue', swatch: 'linear-gradient(135deg,#0B1224,#155EEF)' },
+      { id: 'cosmos', name: 'Crimson Aurora', swatch: 'linear-gradient(135deg,#110D18,#D62828)' },
+      { id: 'campus', name: 'Red & Blue Split', swatch: 'linear-gradient(135deg,#155EEF,#D62828)' },
     ];
 
     let panelBody = '';
@@ -2080,7 +2080,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                   <div><strong>Meeting ID:</strong> <code>${esc(meeting.room_code)}</code></div>
                   <div><strong>Host:</strong> ${esc(meeting.host_name)}</div>
                   ${meeting.passcode ? `<div><strong>Passcode:</strong> <code>${esc(meeting.passcode)}</code></div>` : ''}
-                  <div><strong>Audio:</strong> ${esc(String(meeting.audio_mode || 'both').toUpperCase())} · <strong>Auto-Attendance:</strong> <span style="color:#4ADE80;">Active</span></div>
+                  <div><strong>Audio:</strong> ${esc(String(meeting.audio_mode || 'both').toUpperCase())} · <strong>Auto-Attendance:</strong> <span style="color:#93C5FD;">Active</span></div>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm" style="width:100%;" id="shield-copy-link">Copy Join Link</button>
               </div>
@@ -2310,8 +2310,8 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
                                 { hex: '#0B0B0F', name: 'Black' },
                                 { hex: '#155EEF', name: 'Cobalt Blue' },
                                 { hex: '#D62828', name: 'Red' },
-                                { hex: '#16A34A', name: 'Emerald' },
-                                { hex: '#D97706', name: 'Amber' },
+                                { hex: '#3B82F6', name: 'Sky Blue' },
+                                { hex: '#F87171', name: 'Rose Red' },
                               ].map((c) => `<button type="button" class="zoom-wb-color-dot ${wbColor === c.hex ? 'active' : ''}" style="background:${c.hex};" data-mtg-wb-color="${c.hex}" title="${c.name}" aria-label="${c.name}"></button>`).join('')}
                               <div style="width:1px;height:16px;background:#E2E8F0;margin:0 2px;"></div>
                               ${[
@@ -2534,7 +2534,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
               <span>Chat</span>
               <span id="dock-chat-badge" class="zoom-dock-badge" style="display:${unreadChat > 0 ? 'inline-block' : 'none'};background:var(--cm-red);">${unreadChat}</span>
             </button>
-            <button type="button" class="zoom-dock-btn ${screenSharing ? 'active-blue' : 'active-green'}" id="toggle-screen-btn">
+            <button type="button" class="zoom-dock-btn ${screenSharing ? 'active-red' : 'active-blue'}" id="toggle-screen-btn">
               ${ZOOM_ICONS.share}
               <span>${screenSharing ? 'Stop Share' : canShareScreen() ? 'Share Screen' : 'Share 🔒'}</span>
             </button>
@@ -2989,7 +2989,7 @@ export async function renderMeetingRoomPage(container, ctx, meetingId) {
             if (!val) return;
             wbRedoStack = [];
             if (isSticky) {
-              wbElements.push({ id: String(Date.now()), type: 'sticky', x: Math.min(pt.x, canvas.width - 180), y: Math.min(pt.y, canvas.height - 120), w: 168, h: 112, text: val, bg: '#FEF3C7' });
+              wbElements.push({ id: String(Date.now()), type: 'sticky', x: Math.min(pt.x, canvas.width - 180), y: Math.min(pt.y, canvas.height - 120), w: 168, h: 112, text: val, bg: '#EAF2FF' });
             } else {
               wbElements.push({ id: String(Date.now()), type: 'text', x: pt.x, y: Math.max(20, pt.y), color: wbColor, text: val });
             }

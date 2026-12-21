@@ -339,7 +339,7 @@ export function renderMobileAppPage(container, ctx) {
         </article>
         <article class="card">
           <div class="kpi-label">Service Worker</div>
-          <div class="kpi-value" style="font-size:20px;color:${s.swReady ? '#15803D' : 'var(--cm-text)'};">${s.swReady ? 'Active' : 'Initializing…'}</div>
+          <div class="kpi-value" style="font-size:20px;color:${s.swReady ? 'var(--cm-blue)' : 'var(--cm-text)'};">${s.swReady ? 'Active' : 'Initializing…'}</div>
           <div style="font-size:12.5px;color:var(--cm-text-muted);margin-top:4px;">Static shell cached · API traffic stays network-strict</div>
         </article>
         <article class="card">

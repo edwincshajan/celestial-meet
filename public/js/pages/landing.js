@@ -73,12 +73,13 @@ export function renderLandingPage(root, ctx) {
         <main id="main-content" class="cm-mobile-splash">
           <div class="cm-splash-dome" style="position:relative;">
             <div style="position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:16px;">${renderThemeToggleBtn()}</div>
-            <div style="transform:scale(1.12);">${renderLogo({ darkBg: true })}</div>
+            <div class="cm-splash-logo-halo">${renderLogo({ darkBg: true })}</div>
+            <span class="cm-splash-pill">Celestial Red &amp; Blue Edition</span>
           </div>
           <div class="cm-splash-body">
             <div class="cm-splash-copy">
               <h1>Celestial Meet</h1>
-              <p>Live HD video classrooms, team chat, online exams, and digital library notes—all in one mobile workspace.</p>
+              <p>Live HD video classrooms, instant team chat, online exams, and protected digital notes—crafted for mobile and desktop.</p>
             </div>
 
             <div class="cm-splash-visual" aria-hidden="true">
@@ -133,8 +134,8 @@ export function renderLandingPage(root, ctx) {
             <svg width="144" height="108" viewBox="0 0 144 108" fill="none" aria-hidden="true">
               <path d="M22 86H52V62H82V38H118" stroke="#155EEF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
               <rect x="26" y="48" width="22" height="38" rx="4" fill="#155EEF"/>
-              <path d="M48 44C48 56 66 56 76 44H48Z" fill="#EAF2FF" stroke="#155EEF" stroke-width="1.5"/>
-              <circle cx="96" cy="24" r="11" fill="#155EEF"/>
+              <path d="M48 44C48 56 66 56 76 44H48Z" fill="#FDECEC" stroke="#D62828" stroke-width="1.5"/>
+              <circle cx="96" cy="24" r="11" fill="#D62828"/>
               <circle cx="96" cy="24" r="4" fill="#FFFFFF"/>
             </svg>
             <h1>Improve Your Skills</h1>
@@ -257,7 +258,7 @@ export function renderLandingPage(root, ctx) {
               </div>
               <div class="hero-preview-foot">
                 <div class="hero-preview-session">
-                  <span class="pulse-dot" style="background:var(--cm-green);"></span>
+                  <span class="pulse-dot" style="background:var(--cm-red);"></span>
                   <span><strong>CS 301 Seminar</strong> · Room <code>CS30-LIVE</code></span>
                 </div>
                 <button type="button" class="btn btn-primary btn-sm cm-pill-btn" data-suite-route="/app">Open Workspace →</button>

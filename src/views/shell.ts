@@ -54,20 +54,32 @@ export function renderAppShell(params: {
   <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <script src="/js/theme-boot.js?v=40"></script>
-  <link rel="stylesheet" href="/styles.css?v=40" />
+  <script src="/js/theme-boot.js?v=41"></script>
+  <link rel="stylesheet" href="/styles.css?v=41" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <div id="app-root">
     <div class="boot-loading" role="status" aria-live="polite">
-      <div class="boot-spinner" aria-hidden="true"></div>
-      <span>Loading Celestial Meet…</span>
+      <div class="boot-splash-card">
+        <div class="boot-logo-badge" aria-hidden="true">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
+            <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(-38 32 32)" stroke="#D62828" stroke-width="5.5" stroke-linecap="round"/>
+            <ellipse cx="32" cy="32" rx="22" ry="9" transform="rotate(38 32 32)" stroke="#155EEF" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="5" fill="#155EEF"/>
+          </svg>
+        </div>
+        <div class="boot-brand-title">Celestial Meet</div>
+        <div class="boot-brand-sub">Connect · Learn · Achieve</div>
+        <div class="boot-progress-track" aria-hidden="true">
+          <div class="boot-progress-bar"></div>
+        </div>
+      </div>
     </div>
   </div>
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
   <script id="cm-bootstrap" type="application/json">${safeJson}</script>
-  <script type="module" src="/js/app.js?v=40"></script>
+  <script type="module" src="/js/app.js?v=41"></script>
 </body>
 </html>`;
 }
