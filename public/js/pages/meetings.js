@@ -911,7 +911,7 @@ export async function renderMeetingsPage(container, ctx) {
               <h2 style="margin:0;font-size:18px;">${esc(rTitle)}</h2>
               <button type="button" class="btn btn-ghost btn-sm" id="close-rec-modal">✕</button>
             </div>
-            <video controls autoplay style="width:100%;border-radius:8px;background:#0B0B0F;" src="/api/recordings/${encodeURIComponent(rId)}/stream"></video>
+            <video controls autoplay playsinline webkit-playsinline style="width:100%;border-radius:8px;background:#0B0B0F;" src="/api/recordings/${encodeURIComponent(rId)}/stream"></video>
           </div>
         `;
         document.body.appendChild(backdrop);

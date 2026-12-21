@@ -303,6 +303,7 @@ button, input, select, textarea {
   position: sticky;
   top: 0;
   z-index: 40;
+  padding-top: env(safe-area-inset-top, 0px);
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -2250,11 +2251,11 @@ button, input, select, textarea {
   .zoom-code-chip { display: none; }
 }
 @media (max-width: 580px) {
-  .zoom-topbar { flex-wrap: wrap; gap: 6px; padding: 6px 10px; }
+  .zoom-topbar { flex-wrap: wrap; gap: 6px; padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px; }
   .zoom-timer-pill { display: none !important; }
   .zoom-dock {
     flex-wrap: wrap;
-    padding: 6px 10px 8px;
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
     gap: 6px;
   }
   .zoom-dock-group {
@@ -6453,6 +6454,9 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
     left: -270px;
     top: 0;
     width: 256px;
+    height: 100dvh;
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     transition: left 0.2s ease;
   }

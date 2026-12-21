@@ -118,10 +118,16 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
           } catch { /* ignore invalid origin */ }
         }
         if (!targetOrigin) {
+          const forwardedProto = typeof req.headers['x-forwarded-proto'] === 'string'
+            ? req.headers['x-forwarded-proto'].split(',')[0].trim()
+            : '';
+          const proto = forwardedProto === 'https' || config.nodeEnv === 'production' ? 'https' : 'http';
           const lanIp = Object.values(os.networkInterfaces())
             .flat()
             .find((iface) => Boolean(iface && iface.family === 'IPv4' && !iface.internal && !iface.address.startsWith('169.254.')));
-          targetOrigin = lanIp ? `http://${lanIp.address}:${config.port}` : (req.headers.host ? `http://${req.headers.host}` : config.appOrigin);
+          targetOrigin = req.headers.host
+            ? `${proto}://${req.headers.host}`
+            : (lanIp ? `http://${lanIp.address}:${config.port}` : config.appOrigin);
         }
         const safeLaunchUrl = `${targetOrigin}/?source=ios-webclip`
           .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -135,6 +141,8 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
   <array>
     <dict>
       <key>FullScreen</key>
+      <true/>
+      <key>IgnoreManifestScope</key>
       <true/>
       <key>IsRemovable</key>
       <true/>
@@ -178,8 +186,8 @@ export function createCelestialServer(overrideConfig?: Partial<ReturnType<typeof
 </dict>
 </plist>`;
         res.writeHead(200, {
-          'Content-Type': 'application/x-apple-aspen-config; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="Celestial-Meet.mobileconfig"',
+          'Content-Type': 'application/x-apple-aspen-config',
+          'Content-Disposition': 'inline; filename="Celestial-Meet.mobileconfig"',
           'Cache-Control': 'no-store',
         });
         res.end(plist);

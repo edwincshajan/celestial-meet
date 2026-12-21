@@ -1669,7 +1669,7 @@ export async function renderVideosPage(container, ctx) {
                     ${isStaff || c.created_by === user.id ? `<button type="button" class="btn btn-ghost btn-sm" style="color:var(--cm-red);padding:2px 6px;" data-del-clip="${esc(c.id)}">Delete</button>` : ''}
                   </div>
                 </div>
-                <video controls preload="metadata" style="width:100%;max-height:220px;border-radius:10px;background:#0B0B0F;" src="/api/clips/${encodeURIComponent(c.id)}/stream"></video>
+                <video controls playsinline webkit-playsinline preload="metadata" style="width:100%;max-height:220px;border-radius:10px;background:#0B0B0F;" src="/api/clips/${encodeURIComponent(c.id)}/stream"></video>
               </div>
             `).join('')}
           </div>
