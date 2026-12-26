@@ -3194,7 +3194,7 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
 }
 @media (max-width: 960px) {
   .toast-region {
-    bottom: 84px;
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
     right: 12px;
     left: 12px;
     align-items: flex-end;
@@ -6552,7 +6552,7 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
   .topbar-email-badge { display: none; }
   .tb-install-pill { padding: 5px 9px; font-size: 11.5px; }
   .main-content {
-    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(86px + env(safe-area-inset-bottom, 0px));
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(98px + env(safe-area-inset-bottom, 0px));
   }
   .app-shell[data-chat-full="1"] .app-main-col {
     height: 100dvh;
@@ -6562,11 +6562,11 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
     flex: 1;
     min-height: 0;
     height: auto;
-    padding: 0 0 calc(64px + env(safe-area-inset-bottom, 0px)) 0;
+    padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)) 0;
     overflow: hidden;
   }
   .app-shell[data-chat-full="1"][data-mobile-native="1"] .main-content {
-    padding: env(safe-area-inset-top, 0px) 0 calc(64px + env(safe-area-inset-bottom, 0px)) 0;
+    padding: env(safe-area-inset-top, 0px) 0 calc(84px + env(safe-area-inset-bottom, 0px)) 0;
     height: 100dvh;
   }
   .tg-shell, .tg-shell.info-open {
@@ -6577,16 +6577,23 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: 452px;
+    margin: 0 auto;
     z-index: 50;
-    background: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-top: 1px solid var(--cm-border);
-    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.06);
-    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-radius: 26px;
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    box-shadow:
+      0 12px 32px rgba(15, 23, 42, 0.14),
+      0 2px 8px rgba(21, 94, 239, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    padding: 6px;
+    gap: 2px;
   }
   .mob-tab-btn {
     position: relative;
@@ -6598,33 +6605,48 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
     align-items: center;
     justify-content: center;
     gap: 3px;
-    padding: 7px 4px;
-    border-radius: 14px;
-    font-size: 10.5px;
+    padding: 7px 2px;
+    border-radius: 20px;
+    font-size: 10px;
     font-weight: 600;
+    letter-spacing: -0.01em;
     white-space: nowrap;
     cursor: pointer;
-    transition: color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+    transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mob-tab-btn svg {
+    width: 19px;
+    height: 19px;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease;
   }
   .mob-tab-btn.active {
-    color: var(--cm-blue);
-    background: linear-gradient(145deg, rgba(21, 94, 239, 0.13) 0%, rgba(214, 40, 40, 0.07) 100%);
-    box-shadow: inset 0 0 0 1px rgba(21, 94, 239, 0.16);
+    color: #FFFFFF;
+    font-weight: 700;
+    background: linear-gradient(135deg, #155EEF 0%, #0F4CD4 100%);
+    box-shadow:
+      0 6px 16px rgba(21, 94, 239, 0.34),
+      inset 0 1px 0 rgba(255, 255, 255, 0.26);
   }
-  .mob-tab-btn.active::before {
+  .mob-tab-btn.active::after {
     content: "";
     position: absolute;
-    top: 0;
-    left: 26%;
-    right: 26%;
-    height: 2.5px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #D62828 0%, #155EEF 100%);
+    top: 5px;
+    right: 16%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--cm-red);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92);
   }
   .mob-tab-btn.active svg {
-    color: var(--cm-blue);
+    color: #FFFFFF;
     transform: translateY(-1px) scale(1.06);
-    filter: drop-shadow(0 2px 6px rgba(21, 94, 239, 0.24));
+    animation: cm-dock-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes cm-dock-pop {
+    0% { transform: scale(0.9); }
+    60% { transform: translateY(-1.5px) scale(1.1); }
+    100% { transform: translateY(-1px) scale(1.06); }
   }
   .calendar-month-grid { font-size: 11.5px; }
   .cal-cell { min-height: 70px; padding: 4px; }
@@ -6868,8 +6890,18 @@ table.cm-table th, table.table th { font-size: 11.5px; text-transform: uppercase
 :root[data-theme="dark"] .cal-chip.class { background: #1E293B; color: #E2E8F0; border-left-color: #64748B; }
 :root[data-theme="dark"] .cal-chip.reminder { background: rgba(239, 68, 68, 0.16); color: #FECACA; border-left-color: #EF4444; }
 :root[data-theme="dark"] .mobile-bottom-nav {
-  background: rgba(17, 22, 34, 0.95);
-  border-top-color: #232C40;
+  background: rgba(13, 18, 31, 0.86);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 16px 38px rgba(0, 0, 0, 0.56),
+    0 2px 10px rgba(59, 130, 246, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+:root[data-theme="dark"] .mob-tab-btn.active {
+  background: linear-gradient(135deg, #2563EB 0%, #155EEF 100%);
+  box-shadow:
+    0 6px 18px rgba(59, 130, 246, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 :root[data-theme="dark"] .cm-visual-cover.tone-soft,
 :root[data-theme="dark"] .cm-row-thumb.soft {
