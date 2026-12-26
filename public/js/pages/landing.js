@@ -201,7 +201,7 @@ export function renderLandingPage(root, ctx) {
                 <span class="pulse-dot" style="background:var(--cm-blue);"></span>
                 Connect · Learn · Achieve
               </div>
-              <h1>Meet, teach, and assess in one calm workspace.</h1>
+              <h1>Meet, teach, and assess in <span class="cm-grad-text">one calm workspace.</span></h1>
               <p class="hero-lead">Host crystal-clear HD video classrooms, collaborate in real-time team chat, run server-timed online exams, and organize campus mail and calendar—unified in Celestial Meet.</p>
               <div class="hero-cta-row">
                 <button class="btn btn-primary cm-pill-btn-lg hero-cta-primary" id="hero-create-meeting">Host a Meeting</button>
@@ -417,12 +417,12 @@ export function renderLandingPage(root, ctx) {
         <section class="section" style="padding-top:0;">
           <div class="landing-cta-band">
             <div style="max-width:620px;">
-              <span class="badge badge-blue" style="margin-bottom:10px;">IOS &amp; ANDROID APP</span>
-              <h2 style="margin:0 0 6px;font-size:24px;letter-spacing:-0.02em;color:var(--cm-text);">Install Celestial Meet Application</h2>
-              <p style="margin:0;color:var(--cm-text-muted);font-size:14.5px;">Download and install the app directly on iOS and Android devices for quick mobile access.</p>
+              <span class="badge cm-cta-pill" style="margin-bottom:10px;">IOS &amp; ANDROID APP</span>
+              <h2 style="margin:0 0 6px;font-size:26px;letter-spacing:-0.025em;color:#FFFFFF;">Install Celestial Meet Application</h2>
+              <p style="margin:0;color:rgba(226,232,240,0.86);font-size:14.5px;line-height:1.55;">Download and install the app directly on iPhone, iPad, and Android for instant mobile access.</p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-              <button type="button" class="btn btn-primary cm-pill-btn-lg" id="cta-band-install">${renderIcon('download', 15)} Install App (iOS &amp; Android)</button>
+              <button type="button" class="btn cm-pill-btn-lg cm-cta-inverse-btn" id="cta-band-install">${renderIcon('download', 15)} Install App (iOS &amp; Android)</button>
             </div>
           </div>
         </section>
