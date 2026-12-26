@@ -451,7 +451,7 @@ async function renderRoute() {
     root.innerHTML = `
       <header class="landing-header">
         <div class="landing-header-inner">
-          <a href="/" id="nf-pub-logo" style="text-decoration:none;">${renderLogo({ darkBg: true })}</a>
+          <a href="/" id="nf-pub-logo" style="text-decoration:none;">${renderLogo({ darkBg: false })}</a>
         </div>
       </header>
       <main id="main-content" style="max-width:560px;margin:64px auto;padding:0 20px;">

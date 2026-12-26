@@ -2,20 +2,20 @@ export function renderLogo({ darkBg = true, compact = false } = {}) {
   const wordCls = darkBg ? 'cm-logo-word on-dark' : 'cm-logo-word';
   const subCls = darkBg ? 'cm-logo-sub on-dark' : 'cm-logo-sub';
   const wordColor = darkBg ? '#FFFFFF' : '#0B0B0F';
-  const subColor = darkBg ? '#9CA4B5' : '#525866';
-  const tileBg = darkBg ? '' : `<rect width="32" height="32" rx="8" fill="#0B0B0F" />`;
+  const subColor = darkBg ? 'rgba(226, 232, 240, 0.88)' : '#525866';
+  const tileBg = `<rect x="0.75" y="0.75" width="30.5" height="30.5" rx="7.5" fill="#0B0F1A" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" />`;
   return `
-    <span style="display:inline-flex;align-items:center;gap:10px;line-height:1;">
-      <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+    <span style="display:inline-flex;align-items:center;gap:10px;line-height:1.1;text-align:left;">
+      <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true" style="flex-shrink:0;">
         ${tileBg}
-        <ellipse cx="16" cy="16" rx="12.4" ry="6.4" transform="rotate(42 16 16)" stroke="#D62828" stroke-width="2.6" />
-        <ellipse cx="16" cy="16" rx="12.4" ry="6.4" transform="rotate(-42 16 16)" stroke="#155EEF" stroke-width="2.6" />
+        <ellipse cx="16" cy="16" rx="11.8" ry="6" transform="rotate(42 16 16)" stroke="#D62828" stroke-width="2.6" />
+        <ellipse cx="16" cy="16" rx="11.8" ry="6" transform="rotate(-42 16 16)" stroke="#3B82F6" stroke-width="2.6" />
         <circle cx="16" cy="16" r="2.7" fill="#FFFFFF" />
       </svg>
       ${
         compact
           ? ''
-          : `<span style="display:flex;flex-direction:column;">
+          : `<span style="display:flex;flex-direction:column;text-align:left;gap:2px;">
               <strong class="${wordCls}" style="font-size:16px;font-weight:700;letter-spacing:-0.02em;color:${wordColor};">Celestial Meet</strong>
               <span class="${subCls}" style="font-size:10.5px;font-weight:600;color:${subColor};letter-spacing:0.03em;">Connect. Learn. Achieve.</span>
             </span>`

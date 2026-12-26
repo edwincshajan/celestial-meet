@@ -74,7 +74,6 @@ export function renderLandingPage(root, ctx) {
           <div class="cm-splash-dome" style="position:relative;">
             <div style="position:absolute;top:calc(14px + env(safe-area-inset-top, 0px));right:16px;">${renderThemeToggleBtn()}</div>
             <div class="cm-splash-logo-halo">${renderLogo({ darkBg: true })}</div>
-            <span class="cm-splash-pill">Celestial Red &amp; Blue Edition</span>
           </div>
           <div class="cm-splash-body">
             <div class="cm-splash-copy">
